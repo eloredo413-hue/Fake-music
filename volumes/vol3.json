@@ -1,0 +1,16 @@
+{
+ "header": "JUKEBOX VOLUME 3",
+ "rom_mb": 8,
+ "songs": [
+  {"file": "../music/a5f63ae5-Michael_Jackson_-_Wanna_Be_Startin_Somethin_Audio.mp3", "cover": "../covers/thriller.jpg",
+   "short": "WANNA BE STARTIN'", "title": "WANNA BE STARTIN' SOMETHIN'", "artist": "M. JACKSON"},
+  {"file": "../music/a9387579-Pink_Floyd_-_Money_2023_Remaster.mp3", "cover": "../covers/dark_side_of_the_moon.jpg",
+   "short": "MONEY", "title": "MONEY", "artist": "PINK FLOYD"},
+  {"file": "../music/6214bcce-Blue_Oyster_Cult_-_Dont_Fear_The_Reaper_Audio.mp3", "cover": "../covers/agents_of_fortune.jpg",
+   "short": "DON'T FEAR THE...", "title": "DON'T FEAR THE REAPER", "artist": "BLUE OYSTER CULT"},
+  {"file": "../music/a25df341-Fleetwood_Mac_-_Go_Your_Own_Way_Official_Audio.mp3", "cover": "../covers/rumours.jpg",
+   "short": "GO YOUR OWN WAY", "title": "GO YOUR OWN WAY", "artist": "FLEETWOOD MAC"},
+  {"file": "../music/a1ef0ded-Rush_-_Limelight.mp3", "cover": "../covers/moving_pictures.jpg",
+   "short": "LIMELIGHT", "title": "LIMELIGHT", "artist": "RUSH"}
+ ]
+}

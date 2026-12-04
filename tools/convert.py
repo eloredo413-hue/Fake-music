@@ -218,12 +218,16 @@ def main():
         rem = e["nblocks"] - 1
         pix = -(-e["nblocks"] // 96)
         voff = viz_off[i] + BANK_SIZE                 # absolute ROM offset
+        start = e["off"] + BANK_SIZE                  # absolute ROM offset of the audio
         out.append(f"    dw {bank}, ${addr:04X}\n"
                    f"    db ${rem & 255:02X}, ${rem >> 8 & 255:02X}, ${rem >> 16:02X}\n"
                    f"    dw {pix}\n"
                    f"    db ${bcd(e['secs'] // 60):02X}, ${bcd(e['secs'] % 60):02X}\n"
                    f"    dw Short{i}, Panel{i}, Cover{i}\n"
-                   f"    db ${voff & 255:02X}, ${voff >> 8 & 255:02X}, ${voff >> 16:02X}\n")
+                   f"    db ${voff & 255:02X}, ${voff >> 8 & 255:02X}, ${voff >> 16:02X}\n"
+                   f"    db ${start & 255:02X}, ${start >> 8 & 255:02X}, ${start >> 16:02X}\n"
+                   f"    dw {e['secs']}\n"
+                   f"    ds 7, 0\n")                     # pad the entry to 32 bytes
     for i, song in enumerate(songs):
         lines = wrap(song["title"], PANEL_COLS) + wrap(song["artist"], PANEL_COLS)
         lines += [""] * (PANEL_ROWS - len(lines))

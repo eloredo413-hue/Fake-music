@@ -67,7 +67,8 @@ DEF STATE_STOP  EQU 0
 DEF STATE_PLAY  EQU 1
 DEF STATE_PAUSE EQU 2
 DEF NUM_MODES   EQU 4
-DEF SONG_ENTRY_SIZE EQU 20
+DEF SONG_ENTRY_SIZE EQU 32
+DEF SKIP_SECS EQU 5        ; seconds per skip in the visualizer view
 
 ; Screen layout
 DEF ROW_LIST  EQU 2
@@ -130,6 +131,20 @@ wVizM:      ds 1
 wVizH:      ds 1
 wLastVizL:  ds 1
 wLastVizH:  ds 1
+wRepeat:    ds 1   ; frames Left/Right has been held (skip auto-repeat)
+wElapsed:   ds 2   ; seconds played, binary
+wTotalSecs: ds 2
+wRemTotal:  ds 3   ; blocks in the song - 1
+wPixRel:    ds 2
+wStart:     ds 3   ; ROM offset of the song's audio
+wMulA:      ds 3   ; scratch for Seek
+wP:         ds 3
+wNewRem:    ds 3
+wOff:       ds 3
+wDivN:      ds 3
+wPixRelSave: ds 2
+wPixelSave: ds 1
+wVizCntSave: ds 1
 wVizRaw:    ds 8   ; 14 levels, 4 bits each
 wHeights:   ds 14  ; bar heights in pixels
 wEnd:
@@ -434,13 +449,11 @@ HandleInput:
     call nz, PlayCursor
     ld a, [wJoyNew]
     bit PAD_B, a
-    call nz, StopSong
+    call nz, PressB
     ld a, [wJoyNew]
     bit PAD_START, a
     call nz, TogglePause
-    ld a, [wJoyNew]
-    and (1 << PAD_LEFT) | (1 << PAD_RIGHT)
-    call nz, ToggleView
+    call HandleLeftRight
     ld a, [wJoyNew]
     bit PAD_SELECT, a
     call nz, NextMode
@@ -472,11 +485,366 @@ PlayCursor:
     ld a, [wCursor]
     jp PlaySong
 
-ToggleView:
+; Album art view: Left/Right open the visualizer, B stops.
+; Visualizer view: Left/Right skip back/forward (hold to keep skipping),
+; B goes back to the album art.
+PressB:
     ld a, [wView]
-    xor 1
+    and a
+    jp z, StopSong
+    xor a
     ld [wView], a
+    call DrawHelp
     jp DrawArt
+
+HandleLeftRight:
+    ld a, [wView]
+    and a
+    jr nz, .visualizer
+    ld a, [wJoyNew]
+    and (1 << PAD_LEFT) | (1 << PAD_RIGHT)
+    ret z
+    ld a, 1
+    ld [wView], a
+    call DrawHelp
+    jp DrawArt
+.visualizer
+    ld a, [wJoyHeld]
+    and (1 << PAD_LEFT) | (1 << PAD_RIGHT)
+    ld b, a
+    jr nz, .held
+    ld [wRepeat], a
+    ret
+.held
+    ld a, [wJoyNew]
+    and b
+    jr nz, .fresh
+    ld a, [wRepeat]         ; held: repeat after 24 frames, then every 6
+    inc a
+    ld [wRepeat], a
+    cp 24
+    ret c
+    ld a, 18
+    ld [wRepeat], a
+    jr .fire
+.fresh
+    xor a
+    ld [wRepeat], a
+.fire
+    bit PAD_RIGHT, b
+    ld a, SKIP_SECS
+    jr nz, Seek
+    ld a, -SKIP_SECS
+    ; fall through
+
+; ---- Seek: a = signed number of seconds to move ------------------------------
+Seek:
+    ld b, a
+    ld a, [wState]
+    and a
+    ret z                   ; nothing playing
+    ; new elapsed time, clamped to 0 .. total-1
+    ld a, [wElapsed]
+    ld l, a
+    ld a, [wElapsed + 1]
+    ld h, a
+    ld a, b
+    ld e, a
+    rlca
+    sbc a, a
+    ld d, a
+    add hl, de
+    bit 7, h
+    jr z, .notNegative
+    ld hl, 0
+.notNegative
+    ld a, [wTotalSecs]
+    ld e, a
+    ld a, [wTotalSecs + 1]
+    ld d, a
+    ld a, l
+    sub e
+    ld a, h
+    sbc d
+    jr c, .inSong
+    dec de
+    ld h, d
+    ld l, e
+.inSong
+    ld a, l
+    ld [wElapsed], a
+    ld [wMulA], a
+    ld a, h
+    ld [wElapsed + 1], a
+    ld [wMulA + 1], a
+    xor a
+    ld [wMulA + 2], a
+    ; P = seconds * blocks per second, at most the last block
+    ld bc, BLOCKS_PER_SEC
+    call Mul24x16
+    ld hl, wP
+    ld a, [wRemTotal]
+    sub [hl]
+    ld [wNewRem], a
+    inc hl
+    ld a, [wRemTotal + 1]
+    sbc [hl]
+    ld [wNewRem + 1], a
+    inc hl
+    ld a, [wRemTotal + 2]
+    sbc [hl]
+    ld [wNewRem + 2], a
+    jr nc, .pInRange
+    ld hl, wP
+    ld de, wRemTotal
+    ld bc, 3
+    call MemCopy
+    xor a
+    ld [wNewRem], a
+    ld [wNewRem + 1], a
+    ld [wNewRem + 2], a
+.pInRange
+    ; ROM offset = start + P * 16
+    ld hl, wOff
+    ld de, wP
+    ld bc, 3
+    call MemCopy
+    ld b, 4
+.shift
+    ld hl, wOff
+    sla [hl]
+    inc hl
+    rl [hl]
+    inc hl
+    rl [hl]
+    dec b
+    jr nz, .shift
+    ld hl, wStart
+    ld a, [wOff]
+    add [hl]
+    ld [wOff], a
+    inc hl
+    ld a, [wOff + 1]
+    adc [hl]
+    ld [wOff + 1], a
+    inc hl
+    ld a, [wOff + 2]
+    adc [hl]
+    ld [wOff + 2], a
+    ; progress bar: pixel = P / pixRel, counter = pixRel - remainder
+    call CopyPToDiv
+    ld a, [wPixRel]
+    ld c, a
+    ld a, [wPixRel + 1]
+    ld b, a
+    call Div24x16
+    ld a, [wPixRel]
+    sub l
+    ld [wPixRelSave], a
+    ld a, [wPixRel + 1]
+    sbc h
+    ld [wPixRelSave + 1], a
+    ld a, [wDivN]
+    ld [wPixelSave], a
+    ; visualizer: frame = P / VIZ_K, counter = VIZ_K - remainder
+    call CopyPToDiv
+    ld bc, VIZ_K
+    call Div24x16
+    ld a, VIZ_K
+    sub l
+    ld [wVizCntSave], a
+    ; clock: minutes and seconds as BCD
+    ld a, [wElapsed]
+    ld l, a
+    ld a, [wElapsed + 1]
+    ld h, a
+    ld b, 0
+.minutes
+    ld a, l
+    sub 60
+    ld e, a
+    ld a, h
+    sbc 0
+    jr c, .gotMinutes
+    ld h, a
+    ld l, e
+    inc b
+    jr .minutes
+.gotMinutes
+    push bc
+    ld a, l
+    call ToBCD
+    ld [wSecBCD], a
+    pop bc
+    ld a, b
+    call ToBCD
+    ld [wMinBCD], a
+
+    ; hand everything to the audio ISR at once
+    ld a, [wOff + 1]
+    rlca
+    rlca
+    and 3
+    ld d, a
+    ld a, [wOff + 2]
+    add a, a
+    add a, a
+    or d
+    ld d, a                 ; bank, low 8 bits
+    ld a, [wOff + 2]
+    rlca
+    rlca
+    and 1
+    ld e, a                 ; bank, bit 8
+    ld a, [wOff + 1]
+    and $3F
+    or $40
+    ld h, a
+    ld a, [wOff]
+    ld l, a
+    di
+    ld a, d
+    ldh [hBankLo], a
+    ld [$2000], a
+    ld a, e
+    ldh [hBankHi], a
+    ld [$3000], a
+    ld a, l
+    ldh [hPtrLo], a
+    ld a, h
+    ldh [hPtrHi], a
+    ld a, [wNewRem]
+    ldh [hRemL], a
+    ld a, [wNewRem + 1]
+    ldh [hRemM], a
+    ld a, [wNewRem + 2]
+    ldh [hRemH], a
+    ld a, [wPixelSave]
+    ldh [hPixel], a
+    ld a, [wPixRelSave]
+    ldh [hPixCntL], a
+    ld a, [wPixRelSave + 1]
+    ldh [hPixCntH], a
+    ld a, [wDivN]
+    ldh [hVizFrameL], a
+    ld a, [wDivN + 1]
+    ldh [hVizFrameH], a
+    ld a, [wVizCntSave]
+    ldh [hVizCnt], a
+    ld a, LOW(BLOCKS_PER_SEC)
+    ldh [hSub], a
+    xor a
+    ldh [hSecTick], a
+    ldh [hHalf], a
+    ei
+    ld [wLastSec], a
+    dec a
+    ld [wLastPixel], a
+    ld [wLastVizL], a
+    ld [wLastVizH], a
+    call DrawTime
+    jp UpdateProgress
+
+CopyPToDiv:
+    ld hl, wDivN
+    ld de, wP
+    ld bc, 3
+    jp MemCopy
+
+; a (0..99) -> BCD
+ToBCD:
+    ld c, 0
+.tens
+    sub 10
+    jr c, .done
+    inc c
+    jr .tens
+.done
+    add a, 10
+    ld b, a
+    ld a, c
+    swap a
+    or b
+    ret
+
+; wP = wMulA (24-bit) * bc
+Mul24x16:
+    xor a
+    ld [wP], a
+    ld [wP + 1], a
+    ld [wP + 2], a
+    ld d, 16
+.loop
+    srl b
+    rr c
+    jr nc, .noAdd
+    ld hl, wMulA
+    ld a, [wP]
+    add [hl]
+    ld [wP], a
+    inc hl
+    ld a, [wP + 1]
+    adc [hl]
+    ld [wP + 1], a
+    inc hl
+    ld a, [wP + 2]
+    adc [hl]
+    ld [wP + 2], a
+.noAdd
+    ld hl, wMulA
+    sla [hl]
+    inc hl
+    rl [hl]
+    inc hl
+    rl [hl]
+    dec d
+    jr nz, .loop
+    ret
+
+; wDivN (24-bit) / bc -> quotient in wDivN, remainder in hl
+Div24x16:
+    ld hl, 0
+    ld a, 24
+    ldh [hCount], a
+.loop
+    ld a, [wDivN]
+    add a, a
+    ld [wDivN], a
+    ld a, [wDivN + 1]
+    adc a, a
+    ld [wDivN + 1], a
+    ld a, [wDivN + 2]
+    adc a, a
+    ld [wDivN + 2], a
+    rl l
+    rl h
+    ld a, l
+    sub c
+    ld e, a
+    ld a, h
+    sbc b
+    jr c, .noSub
+    ld h, a
+    ld l, e
+    ld a, [wDivN]
+    or 1
+    ld [wDivN], a
+.noSub
+    ldh a, [hCount]
+    dec a
+    ldh [hCount], a
+    jr nz, .loop
+    ret
+
+DrawHelp:
+    vaddr 0, 17
+    ld de, HelpStr
+    ld a, [wView]
+    and a
+    jr z, .print
+    ld de, HelpVizStr
+.print
+    jp PrintStr
 
 NextMode:
     ld a, [wMode]
@@ -534,16 +902,21 @@ PlaySong:
     ldh [hPtrHi], a
     ld a, [hl+]
     ldh [hRemL], a
+    ld [wRemTotal], a
     ld a, [hl+]
     ldh [hRemM], a
+    ld [wRemTotal + 1], a
     ld a, [hl+]
     ldh [hRemH], a
+    ld [wRemTotal + 2], a
     ld a, [hl+]
     ldh [hPixRelL], a
     ldh [hPixCntL], a
+    ld [wPixRel], a
     ld a, [hl+]
     ldh [hPixRelH], a
     ldh [hPixCntH], a
+    ld [wPixRel + 1], a
     ld a, [hl+]
     ld [wTotMin], a
     ld a, [hl+]
@@ -563,8 +936,20 @@ PlaySong:
     ld [wVizL], a
     ld a, [hl+]
     ld [wVizM], a
-    ld a, [hl]
+    ld a, [hl+]
     ld [wVizH], a
+    ld de, wStart
+    ld b, 3
+.start
+    ld a, [hl+]
+    ld [de], a
+    inc de
+    dec b
+    jr nz, .start
+    ld a, [hl+]
+    ld [wTotalSecs], a
+    ld a, [hl]
+    ld [wTotalSecs + 1], a
 
     xor a
     ldh [hSecTick], a
@@ -576,6 +961,8 @@ PlaySong:
     ld [wLastSec], a
     ld [wSecBCD], a
     ld [wMinBCD], a
+    ld [wElapsed], a
+    ld [wElapsed + 1], a
     dec a
     ld [wLastPixel], a
     ld [wLastVizL], a
@@ -679,6 +1066,12 @@ UpdateTime:
     ret z
     inc a
     ld [wLastSec], a
+    ld hl, wElapsed
+    inc [hl]
+    jr nz, .noCarry
+    inc hl
+    inc [hl]
+.noCarry
     ld a, [wSecBCD]
     add a, 1
     daa
@@ -1020,9 +1413,7 @@ ENDR
 
     ld de, NoSongStr
     call DrawPanelText
-    vaddr 0, 17
-    ld de, HelpStr
-    call PrintStr
+    call DrawHelp
     call DrawCursor
     call DrawMode
     call DrawTime
@@ -1140,17 +1531,13 @@ DrawMode:
     jp PrintStr
 
 ; ---- Helpers -----------------------------------------------------------------
-; hl = SongTable + a * 20
+; hl = SongTable + a * 32
 GetEntry:
     ld l, a
     ld h, 0
+REPT 5
     add hl, hl
-    add hl, hl              ; a * 4
-    ld d, h
-    ld e, l
-    add hl, hl
-    add hl, hl              ; a * 16
-    add hl, de
+ENDR
     ld de, SongTable
     add hl, de
     ret
@@ -1209,7 +1596,8 @@ MemCopy:
 ; ---- Strings --------------------------------------------------------------------
 NoSongStr:  db "PICK A SONG!"
             ds 36, " "
-HelpStr:    db "A:PLAY B:STOP <>:ART", 0
+HelpStr:    db "A:PLAY B:STOP <>:VIZ", 0
+HelpVizStr: db "<>:SKIP 5S  B:BACK  ", 0
 ModeNames:  dw ModeAll, ModeOne, ModeShuf, ModeOnce
 ModeAll:    db "SEL:LOOP ALL", 0
 ModeOne:    db "SEL:REPEAT 1", 0

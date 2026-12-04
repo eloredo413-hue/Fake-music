@@ -6,14 +6,14 @@ spectrum visualizer. Each "volume" is one ROM with up to 7 songs.
 ![screenshot](screenshot.png)
 
 ## Controls
-| Button | Action |
-|---|---|
-| Up / Down | choose a song |
-| A | play the selected song |
-| B | stop |
-| Start | pause / resume (plays the selected song when stopped) |
-| Left / Right | switch between album art and the visualizer |
-| Select | play mode: LOOP ALL, REPEAT 1, SHUFFLE, ONCE |
+| Button | Album art view | Visualizer view |
+|---|---|---|
+| Up / Down | choose a song | choose a song |
+| A | play the selected song | play the selected song |
+| B | stop | back to the album art |
+| Left / Right | open the visualizer | skip back / forward 5 s (hold to keep skipping) |
+| Start | pause / resume | pause / resume |
+| Select | play mode: LOOP ALL, REPEAT 1, SHUFFLE, ONCE | same |
 
 ## Building
 Needs Python 3 with numpy and Pillow, ffmpeg and [RGBDS](https://rgbds.gbdev.io/) (0.9+).
@@ -22,7 +22,8 @@ Needs Python 3 with numpy and Pillow, ffmpeg and [RGBDS](https://rgbds.gbdev.io/
     ./build.sh volumes/vol1.json 4      # -> Jukebox_Volume_1_4MB_fast.gb
 
 A volume file names the header text, ROM size and songs. Each song has an MP3, cover art
-(optional; songs without one get a text placeholder), a list name (up to 18 characters) and a
+(optional; songs without one get a text placeholder; the covers used came from
+the iTunes artwork search at https://bendodson.com/projects/itunes-artwork-finder/), a list name (up to 18 characters) and a
 title and artist. The title and artist are word-wrapped into 4 lines of 12 characters. Text must be
 capitals, digits and basic punctuation.
 
