@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Generate build/font.inc: 2bpp tiles for ASCII 32..95 plus custom icons."""
+"""Generate build/font.inc: 2bpp tiles for ASCII 32..95, icons and visualizer bars."""
 import os
+import sys
 
 G = {
  ' ': ".....|.....|.....|.....|.....|.....|.....",
@@ -69,31 +70,38 @@ G = {
  '_': ".....|.....|.....|.....|.....|.....|#####",
 }
 
-# 8x8 custom icons (index 96+). Rows of 8 chars: '#'=black, '+'=dark grey.
+# 8x8 custom icons (tiles 64+). Rows of 8 chars: '#'=black, '+'=dark grey.
 ICONS = [
- # 96: music note
+ # 64: music note
  "...####.|...#..#.|...#..#.|...#..#.|.###.##.|####.###|####..#.|.##.....",
- # 97: play triangle
+ # 65: play triangle
  ".#......|.##.....|.###....|.####...|.###....|.##.....|.#......|........",
- # 98: pause
+ # 66: pause
  ".##.##..|.##.##..|.##.##..|.##.##..|.##.##..|.##.##..|.##.##..|........",
- # 99: stop
+ # 67: stop
  "........|.#####..|.#####..|.#####..|.#####..|.#####..|........|........",
- # 100: speaker
- "....#...|...##...|####.#..|####..#.|####.#..|...##...|....#...|........",
- # 101: cursor arrow (solid)
+ # 68: cursor arrow
  "........|.##.....|.####...|.######.|.####...|.##.....|........|........",
- # 102: header fill
- "########|########|########|########|########|########|########|########",
 ]
-# 103..111: progress bar with 0..8 filled columns
+# 69..77: progress bar with 0..8 columns filled
 for n in range(9):
     rows = ["++++++++"]
     for _ in range(6):
         rows.append("".join("#" if x < n else "." for x in range(8)))
     rows.append("++++++++")
     ICONS.append("|".join(rows))
-# 112..: inverted letters for the header are made at runtime? no: keep simple.
+
+
+def viz_tile(left, right):
+    """Two 3-pixel-wide visualizer bars, filled `left`/`right` rows from the bottom."""
+    rows = []
+    for y in range(8):
+        r = ""
+        for x in range(8):
+            fill = left if x < 3 else right if 4 <= x < 7 else 0
+            r += ("#" if y >= 8 - fill else ".") if x != 3 and x != 7 else "."
+        rows.append(r)
+    return rows
 
 
 def tile_bytes(rows):
@@ -110,29 +118,35 @@ def tile_bytes(rows):
     return out
 
 
-def main():
+def glyph_rows(ch, invert=False):
+    rows = ["." + r for r in G[ch].split("|")] + ["........"]
+    rows = [r.ljust(8, ".") for r in rows]
+    if invert:
+        rows = ["".join("." if c == "#" else "#" for c in r) for r in rows]
+    return rows
+
+
+def db_lines(data):
+    return "".join("    db " + ",".join(f"${b:02X}" for b in data[i:i + 16]) + "\n"
+                   for i in range(0, len(data), 16))
+
+
+def main(out="build/font.inc"):
     data = []
     for code in range(32, 96):
-        rows = G[chr(code)].split("|")
-        data += tile_bytes(["." + r for r in rows] + ["........"])
+        data += tile_bytes(glyph_rows(chr(code)))
     for icon in ICONS:
         data += tile_bytes(icon.split("|"))
-    # Inverted copies of A-Z, 0-9 and space for the header (index 128+).
-    inv = []
-    for code in range(32, 96):
-        rows = ["." + r for r in G[chr(code)].split("|")] + ["........"]
-        inv += tile_bytes(["".join("." if c == "#" else "#" for c in r.ljust(8, ".")) for r in rows])
-    os.makedirs("build", exist_ok=True)
-    with open("build/font.inc", "w") as f:
-        f.write('SECTION "Font", ROM0\nFontTiles:\n')
-        for i in range(0, len(data), 16):
-            f.write("    db " + ",".join(f"${b:02X}" for b in data[i:i + 16]) + "\n")
-        f.write("FontTilesEnd:\nInvTiles:\n")
-        for i in range(0, len(inv), 16):
-            f.write("    db " + ",".join(f"${b:02X}" for b in inv[i:i + 16]) + "\n")
-        f.write("InvTilesEnd:\n")
-    print("font:", len(data) // 16, "tiles +", len(inv) // 16, "inverted")
+    viz = []
+    for left in range(9):
+        for right in range(9):
+            viz += tile_bytes(viz_tile(left, right))
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w") as f:
+        f.write('SECTION "Font", ROM0\nFontTiles:\n' + db_lines(data) + "FontTilesEnd:\n")
+        f.write('SECTION "VizTiles", ROM0\nVizTiles:\n' + db_lines(viz) + "VizTilesEnd:\n")
+    print("font:", len(data) // 16, "tiles, visualizer:", len(viz) // 16, "tiles")
 
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:])

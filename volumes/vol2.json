@@ -1,0 +1,18 @@
+{
+ "header": "JUKEBOX VOLUME 2",
+ "rom_mb": 8,
+ "songs": [
+  {"file": "../music/65306f34-Stairway_to_Heaven_Remaster.mp3", "cover": "../covers/led_zeppelin_iv.webp",
+   "short": "STAIRWAY TO HEAVEN", "title": "STAIRWAY TO HEAVEN", "artist": "LED ZEPPELIN"},
+  {"file": "../music/ed8450be-David_Bowie_-_Starman_HQ.mp3", "cover": "../covers/ziggy_stardust.webp",
+   "short": "STARMAN", "title": "STARMAN", "artist": "DAVID BOWIE"},
+  {"file": "../music/5be3ce15-Aerosmith_-_Dream_On_Audio.mp3", "cover": "../covers/aerosmith.webp",
+   "short": "DREAM ON", "title": "DREAM ON", "artist": "AEROSMITH"},
+  {"file": "../music/9b5031a4-Michael_Jackson_-_Dont_Stop_Til_You_Get_Enough_Official_Video_-_Upscaled.mp3", "cover": "../covers/off_the_wall.webp",
+   "short": "DON'T STOP 'TIL...", "title": "DON'T STOP 'TIL YOU GET ENOUGH", "artist": "M. JACKSON"},
+  {"file": "../music/ff990898-Joy_Division_-_Love_Will_Tear_Us_Apart_OFFICIAL_MUSIC_VIDEO.mp3", "cover": "../covers/love_will_tear_us_apart.webp",
+   "short": "LOVE WILL TEAR US", "title": "LOVE WILL TEAR US APART", "artist": "JOY DIVISION"},
+  {"file": "../music/c52c3bd2-Phil_Collins_-_In_The_Air_Tonight_Official_Music_Video_HD_Upgrade.mp3", "cover": "../covers/face_value.webp",
+   "short": "IN THE AIR TONIGHT", "title": "IN THE AIR TONIGHT", "artist": "PHIL COLLINS"}
+ ]
+}

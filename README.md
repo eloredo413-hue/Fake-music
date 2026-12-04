@@ -1,6 +1,7 @@
 # Game Boy Jukebox
 
-A Game Boy ROM (`jukebox.gb`, MBC5, 8 MiB) that plays full songs converted from MP3s, with a menu.
+Game Boy ROMs (MBC5) that play full songs converted from MP3s, with a menu, pixel album art and a
+spectrum visualizer. Each "volume" is one ROM with up to 7 songs.
 
 ![screenshot](screenshot.png)
 
@@ -11,22 +12,32 @@ A Game Boy ROM (`jukebox.gb`, MBC5, 8 MiB) that plays full songs converted from 
 | A | play the selected song |
 | B | stop |
 | Start | pause / resume (plays the selected song when stopped) |
-| Left / Right | volume (4 levels) |
-| Select | play mode: LOOP ALL, REPEAT ONE, SHUFFLE, PLAY ONCE |
-
-## How the audio works
-* Songs are mono, 8192 Hz, 4 bits per sample (about 4 KB per second), so about 34 minutes fit in 8 MiB.
-* Channel 3 outputs a constant level. A timer interrupt fires 8192 times a second and writes the
-  master-volume register NR50, so the volume *is* the waveform. Left and right (1-8 each) are set
-  separately, which gives 15 output levels.
-* `tools/convert.py` decodes, normalises and soft-clips the MP3s, then quantises them with noise shaping.
-  It also builds the NR50 lookup tables (one set per volume level).
+| Left / Right | switch between album art and the visualizer |
+| Select | play mode: LOOP ALL, REPEAT 1, SHUFFLE, ONCE |
 
 ## Building
-Needs Python 3 with numpy, ffmpeg and [RGBDS](https://rgbds.gbdev.io/) (0.9+).
+Needs Python 3 with numpy and Pillow, ffmpeg and [RGBDS](https://rgbds.gbdev.io/) (0.9+).
 
-1. Put the MP3s in `music/` and list them in `songs.json` (names in CAPITALS: up to 18 characters
-   for the list, 20 for the title and artist).
-2. Run `./build.sh`.
+    ./build.sh volumes/vol1.json        # -> jukebox_vol1.gb, ROM size from the JSON (8 MB)
+    ./build.sh volumes/vol1.json 4      # -> jukebox_vol1_4mb.gb
 
-The MP3s and the built ROM are not committed, because the songs are copyrighted.
+A volume file names the header text, ROM size and songs. Each song has an MP3, cover art
+(optional; songs without one get a text placeholder), a list name (up to 18 characters) and a
+title and artist. The title and artist are word-wrapped into 4 lines of 12 characters. Text must be
+capitals, digits and basic punctuation.
+
+### ROM size vs. sound quality
+The converter picks the highest sample rate whose data fits the ROM size: 262144/N Hz, with at most
+8192 Hz. A flash cart that erases and rewrites its memory takes time in proportion to the ROM size,
+so a 4 MB ROM loads in about half the time of an 8 MB one, at roughly half the sample rate.
+
+## How it works
+* Channel 3 outputs a constant level. A timer interrupt writes the master-volume register NR50 once
+  per sample, so the volume *is* the waveform. Left and right (1-8 each) are set separately, which
+  gives 15 output levels. This behaves the same on every Game Boy model.
+* Audio is 4 bits per sample, normalised, soft-clipped and noise-shaped (`tools/convert.py`).
+* The visualizer is precomputed: 14 log-spaced bands about 30 times a second, stored after the
+  audio and read from ROM in step with playback.
+* Album art is 56x56 pixels in 4 shades, with error-diffusion dithering (`tools/cover.py`).
+
+The MP3s, cover art and built ROMs are not committed, because they are copyrighted.

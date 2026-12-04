@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Convert MP3s into Game Boy 4-bit PCM data for the jukebox ROM.
+"""Build the data for one jukebox volume.
+
+usage: convert.py VOLUME.json BUILD_DIR [ROM_MB]
 
 Playback model (see src/main.asm):
-  * Channel 3 outputs a constant level (wave RAM all $F) forever.
-  * A timer interrupt at 8192 Hz writes the master volume register NR50,
-    so the master volume *is* the waveform. Left and right volume (1..8
-    each) are set separately; their sum gives 15 levels (codes 0..14).
-  * Two 4-bit codes per byte (high nibble first), 16 bytes per "block",
-    256 blocks per second.
+  * Channel 3 outputs a constant level forever.
+  * A timer interrupt writes the master volume register NR50 once per
+    sample, so the master volume *is* the waveform. Left and right
+    (1..8 each) are set separately; their sum gives 15 levels (codes 0..14).
+  * Two 4-bit codes per byte (high nibble first), 16 bytes (32 samples)
+    per "block".
+  * The sample rate is 262144 / N Hz (timer clock / TMA divider). The
+    highest rate whose data fits in the ROM size is picked automatically.
 
-Output (into build/):
-  audio.bin   - all songs back-to-back, 16 bytes per block
-  banks.asm   - ROMX sections that INCBIN audio.bin, one per 16 KiB bank
-  songs.inc   - song table + strings
+Also generated: a 14-band spectrum per visualizer frame (8 bytes, one
+frame every VIZ_K blocks), 56x56 cover art, header tiles and text.
 """
 import json
 import os
@@ -21,39 +23,48 @@ import sys
 
 import numpy as np
 
-RATE = 8192
-LEVELS = 15              # codes 0..14
+import cover
+import font
+
+LEVELS = 15
 BANK_SIZE = 0x4000
-MAX_BANKS = 512          # MBC5, 8 MiB
-FIRST_BANK = 1
+TIMER_CLOCK = 262144
+VIZ_BANDS = 14
+VIZ_FPS = 30
+PANEL_COLS = 12
+PANEL_ROWS = 4
+COVER_BASE = 96           # first tile of the cover art
+HEADER_BASE = 78          # first tile of the inverted header text
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-BUILD = os.path.join(ROOT, "build")
+
+def duration(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                          "-of", "csv=p=0", path], check=True, capture_output=True, text=True)
+    return float(out.stdout)
 
 
-def decode(path):
-    cmd = ["ffmpeg", "-v", "error", "-i", path, "-ac", "1",
-           "-af", "highpass=f=50,lowpass=f=3700",
-           "-ar", str(RATE), "-f", "f32le", "-"]
+def decode(path, rate, lowpass):
+    af = "highpass=f=50" + (f",lowpass=f={lowpass}" if lowpass else "")
+    cmd = ["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-af", af,
+           "-ar", str(rate), "-f", "f32le", "-"]
     raw = subprocess.run(cmd, check=True, stdout=subprocess.PIPE).stdout
     return np.frombuffer(raw, dtype=np.float32).astype(np.float64)
 
 
-def to_4bit(x):
-    # Trim leading/trailing silence.
+def trim(x, rate):
+    """Index range without leading/trailing silence."""
     nz = np.nonzero(np.abs(x) > 0.01)[0]
-    if len(nz):
-        x = x[nz[0]:nz[-1] + 1]
+    return (nz[0], nz[-1] + 1) if len(nz) else (0, len(x))
+
+
+def to_4bit(x):
     x = x - np.mean(x)
-    # Normalise loudly (4 bits needs every bit) with a soft clipper.
     ref = np.percentile(np.abs(x), 99.7) or 1.0
-    x = np.tanh(1.15 * x / ref) / np.tanh(1.15)
-    x = (x + 1.0) * (LEVELS - 1) / 2  # 0 .. 14
-    # First-order noise-shaped quantisation.
+    x = np.tanh(1.15 * x / ref) / np.tanh(1.15)          # loud, soft-clipped
+    x = (x + 1.0) * (LEVELS - 1) / 2                      # 0 .. 14
     out = np.empty(len(x), dtype=np.uint8)
     err = 0.0
-    for i, v in enumerate(x):
+    for i, v in enumerate(x):                             # noise-shaped rounding
         w = v - err * 0.9
         q = min(LEVELS - 1, max(0, int(round(w))))
         err = q - w
@@ -62,90 +73,187 @@ def to_4bit(x):
 
 
 def pack(samples):
-    """32 samples (16 bytes) per block, high nibble first."""
     n = (len(samples) + 31) // 32
     pad = np.full(n * 32, LEVELS // 2, dtype=np.uint8)
     pad[:len(samples)] = samples
     return (pad[0::2] << 4 | pad[1::2]).astype(np.uint8).tobytes(), n
 
 
-VOLUMES = [1.0, 0.7, 0.45, 0.25]
+def spectrum_frames(path, t0, nframes, frame_secs):
+    """Per frame: 14 levels 0..15 (log-spaced bands, 50 Hz - 9 kHz)."""
+    sr = 22050
+    x = decode(path, sr, None)
+    n = 1024
+    win = np.hanning(n)
+    edges = np.logspace(np.log10(50), np.log10(9000), VIZ_BANDS + 1)
+    freqs = np.fft.rfftfreq(n, 1 / sr)
+    band = [(freqs >= edges[b]) & (freqs < edges[b + 1]) for b in range(VIZ_BANDS)]
+    centres = ((t0 + (np.arange(nframes) + 0.5) * frame_secs) * sr).astype(int)
+    xp = np.concatenate([np.zeros(n), x, np.zeros(n)])
+    db = np.empty((nframes, VIZ_BANDS))
+    for s in range(0, nframes, 2000):
+        idx = centres[s:s + 2000, None] + np.arange(n)[None, :] + n // 2
+        spec = np.abs(np.fft.rfft(xp[np.clip(idx, 0, len(xp) - 1)] * win, axis=1)) ** 2
+        for b in range(VIZ_BANDS):
+            db[s:s + 2000, b] = 10 * np.log10(spec[:, band[b]].mean(axis=1) + 1e-12)
+    # Per band: quiet moments near the bottom, the loudest 1% at the top,
+    # curved so bars spend most of their time in the middle and bounce.
+    lo, hi = np.percentile(db, 8, axis=0), np.percentile(db, 99, axis=0)
+    lev = np.clip((db - lo) / np.maximum(hi - lo, 1e-3), 0, 1) ** 1.6 * 15
+    fall = 15 / (0.6 / frame_secs)                        # full drop in 0.6 s
+    for f in range(1, nframes):
+        lev[f] = np.maximum(lev[f], lev[f - 1] - fall)
+    return np.round(lev).astype(np.uint8)
+
+
+def wrap(text, width):
+    lines, cur = [], ""
+    for word in text.split():
+        while len(word) > width:
+            if cur:
+                lines.append(cur); cur = ""
+            lines.append(word[:width]); word = word[width:]
+        if not cur:
+            cur = word
+        elif len(cur) + 1 + len(word) <= width:
+            cur += " " + word
+        else:
+            lines.append(cur); cur = word
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def check_text(s):
+    ok = set(chr(c) for c in range(32, 96))
+    bad = [c for c in s if c not in ok]
+    assert not bad, f"unsupported characters {bad} in {s!r} (use capitals)"
+    return s
+
+
+def asm_str(s):
+    return 'db "' + check_text(s).replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 def nr50(code):
-    s = code + 2                     # 2..16 = left + right
+    s = code + 2
     left, right = (s + 1) // 2, s // 2
     return (left - 1) << 4 | (right - 1)
 
 
-def write_lut(path):
-    """For each volume: a page mapping a data byte to the NR50 value of its
-    high nibble, then a page for its low nibble."""
-    with open(path, "w") as f:
-        f.write('SECTION "NR50 LUT", ROM0, ALIGN[8]\nNr50Lut:\n')
-        for vol in VOLUMES:
-            def code(c):
-                c = min(c, LEVELS - 1)
-                mid = (LEVELS - 1) / 2
-                return int(round(mid + (c - mid) * vol))
-            for shift in (4, 0):
-                vals = [nr50(code(b >> shift & 15)) for b in range(256)]
-                for i in range(0, 256, 16):
-                    f.write("    db " + ",".join(f"${v:02X}" for v in vals[i:i + 16]) + "\n")
-        f.write(f"DEF NUM_VOLUMES EQU {len(VOLUMES)}\n"
-                f"DEF NR50_CENTER EQU ${nr50((LEVELS - 1) // 2):02X}\n")
-
-
-def asm_str(s):
-    s = s.upper()
-    ok = set(" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_")
-    assert all(c in ok for c in s), s
-    return 'db "' + s.replace("\\", "\\\\").replace('"', '\\"') + '", 0'
+def choose_rate(durations, rom_bytes):
+    avail = rom_bytes - BANK_SIZE                    # bank 0 holds the code
+    for n in range(32, 257):
+        rate = TIMER_CLOCK / n
+        bps = rate / 32
+        k = max(1, round(bps / VIZ_FPS))
+        need = sum(np.ceil(d * bps) * 16 + np.ceil(d * bps / k + 1) * 8 for d in durations)
+        if need * 1.01 < avail:
+            return n
+    sys.exit("songs too long for this ROM size")
 
 
 def main():
-    songs = json.load(open(sys.argv[1]))
-    os.makedirs(BUILD, exist_ok=True)
-    audio = bytearray()
-    table, strings = [], []
-    for i, song in enumerate(songs):
-        print(f"converting {song['title']} ...", flush=True)
-        assert len(song["short"]) <= 18 and len(song["title"]) <= 20 and len(song["artist"]) <= 20, song
-        data, nblocks = pack(to_4bit(decode(song["file"])))
-        off = len(audio)
-        audio += data
-        bank = FIRST_BANK + off // BANK_SIZE
-        addr = 0x4000 + off % BANK_SIZE
-        secs = nblocks // 256
-        pix = -(-nblocks // 144)
-        bcd = lambda v: (v // 10) << 4 | v % 10
-        table.append(
-            f"    dw {bank}, ${addr:04X}\n"
-            f"    db ${(nblocks - 1) & 255:02X}, ${(nblocks - 1) >> 8 & 255:02X}, ${(nblocks - 1) >> 16:02X}\n"
-            f"    dw {pix}\n"
-            f"    db ${bcd(secs // 60):02X}, ${bcd(secs % 60):02X}\n"
-            f"    dw Str{i}Short, Str{i}Title, Str{i}Artist\n")
-        strings.append(f"Str{i}Short: {asm_str(song['short'])}\n"
-                       f"Str{i}Title: {asm_str(song['title'])}\n"
-                       f"Str{i}Artist: {asm_str(song['artist'])}\n")
-        print(f"   {secs // 60}:{secs % 60:02d}, {len(data)} bytes, bank {bank}")
+    vol_path, build = sys.argv[1], sys.argv[2]
+    vol = json.load(open(vol_path))
+    rom_mb = int(sys.argv[3]) if len(sys.argv) > 3 else vol.get("rom_mb", 8)
+    rom_bytes = rom_mb << 20
+    base = os.path.dirname(os.path.abspath(vol_path))
+    songs = vol["songs"]
+    assert 1 <= len(songs) <= 7, "the menu has room for 7 songs"
+    files = [os.path.join(base, s["file"]) for s in songs]
+    for song in songs:                                # check text before the slow part
+        assert len(check_text(song["short"])) <= 18, f"list name over 18 characters: {song['short']}"
+        lines = wrap(check_text(song["title"]), PANEL_COLS) + wrap(check_text(song["artist"]), PANEL_COLS)
+        assert len(lines) <= PANEL_ROWS, f"title + artist need more than 4 lines: {lines}"
 
+    n = choose_rate([duration(f) for f in files], rom_bytes)
+    rate = TIMER_CLOCK / n
+    bps = rate / 32                                   # blocks per second
+    viz_k = max(1, round(bps / VIZ_FPS))
+    frame_secs = viz_k * 32 / rate
+    print(f"{vol['header']}: {rom_mb} MB ROM -> {rate:.0f} Hz, visualizer {bps / viz_k:.1f} fps")
+
+    os.makedirs(build, exist_ok=True)
+    audio, viz, entries = bytearray(), [], []
+    for i, (song, path) in enumerate(zip(songs, files)):
+        x = decode(path, round(rate), int(rate * 0.45))
+        a, b = trim(x, rate)
+        data, nblocks = pack(to_4bit(x[a:b]))
+        nframes = nblocks // viz_k + 2
+        lev = spectrum_frames(path, a / round(rate), nframes, frame_secs)
+        frames = np.zeros((nframes, 16), dtype=np.uint8)
+        frames[:, :VIZ_BANDS] = lev
+        viz.append((frames[:, 0::2] << 4 | frames[:, 1::2]).astype(np.uint8).tobytes())
+        entries.append(dict(off=len(audio), nblocks=nblocks))
+        audio += data
+        secs = int(nblocks / bps)
+        entries[-1]["secs"] = secs
+        print(f"  {i + 1}. {song['title']}: {secs // 60}:{secs % 60:02d}")
+
+    # Visualizer data follows the audio (8-byte aligned, never crosses a bank).
+    viz_off = []
+    for v in viz:
+        viz_off.append(len(audio))
+        audio += v
+    if len(audio) + BANK_SIZE > rom_bytes:
+        sys.exit(f"data too large: {len(audio)} bytes")
+    open(os.path.join(build, "audio.bin"), "wb").write(audio)
     nbanks = -(-len(audio) // BANK_SIZE)
-    if FIRST_BANK + nbanks > MAX_BANKS:
-        sys.exit(f"audio too large: needs {nbanks} banks")
-    open(os.path.join(BUILD, "audio.bin"), "wb").write(audio)
-    write_lut(os.path.join(BUILD, "lut.inc"))
-    with open(os.path.join(BUILD, "banks.asm"), "w") as f:
+    with open(os.path.join(build, "banks.asm"), "w") as f:
         for b in range(nbanks):
             size = min(BANK_SIZE, len(audio) - b * BANK_SIZE)
-            f.write(f'SECTION "Audio{b}", ROMX[$4000], BANK[{FIRST_BANK + b}]\n'
-                    f'    INCBIN "build/audio.bin", {b * BANK_SIZE}, {size}\n')
-    with open(os.path.join(BUILD, "songs.inc"), "w") as f:
-        f.write(f"DEF NUM_SONGS EQU {len(songs)}\n"
-                "DEF SONG_ENTRY_SIZE EQU 17\n"
-                'SECTION "SongTable", ROM0\nSongTable:\n' + "".join(table) +
-                "".join(strings))
-    print(f"total {len(audio)} bytes in {nbanks} banks")
+            f.write(f'SECTION "Audio{b}", ROMX[$4000], BANK[{1 + b}]\n'
+                    f'    INCBIN "{os.path.join(build, "audio.bin")}", {b * BANK_SIZE}, {size}\n')
+
+    bcd = lambda v: (v // 10) << 4 | v % 10
+    out = [f"DEF NUM_SONGS EQU {len(songs)}\n",
+           f"DEF TIMER_TMA EQU {256 - n}\n",
+           f"DEF BLOCKS_PER_SEC EQU {round(bps)}\n",
+           f"DEF VIZ_K EQU {viz_k}\n",
+           f"DEF NR50_CENTER EQU ${nr50((LEVELS - 1) // 2):02X}\n",
+           'SECTION "SongTable", ROM0\nSongTable:\n']
+    for i, (e, song) in enumerate(zip(entries, songs)):
+        bank, addr = 1 + e["off"] // BANK_SIZE, 0x4000 + e["off"] % BANK_SIZE
+        rem = e["nblocks"] - 1
+        pix = -(-e["nblocks"] // 96)
+        voff = viz_off[i] + BANK_SIZE                 # absolute ROM offset
+        out.append(f"    dw {bank}, ${addr:04X}\n"
+                   f"    db ${rem & 255:02X}, ${rem >> 8 & 255:02X}, ${rem >> 16:02X}\n"
+                   f"    dw {pix}\n"
+                   f"    db ${bcd(e['secs'] // 60):02X}, ${bcd(e['secs'] % 60):02X}\n"
+                   f"    dw Short{i}, Panel{i}, Cover{i}\n"
+                   f"    db ${voff & 255:02X}, ${voff >> 8 & 255:02X}, ${voff >> 16:02X}\n")
+    for i, song in enumerate(songs):
+        lines = wrap(song["title"], PANEL_COLS) + wrap(song["artist"], PANEL_COLS)
+        lines += [""] * (PANEL_ROWS - len(lines))
+        out.append(f"Short{i}: {asm_str(song['short'])}, 0\n")
+        out.append(f"Panel{i}: {asm_str(''.join(l.ljust(PANEL_COLS) for l in lines))}\n")
+    # Cover art
+    out.append('SECTION "Covers", ROM0\n')
+    for i, song in enumerate(songs):
+        if song.get("cover"):
+            idx = cover.quantize(cover.load_gray(os.path.join(base, song["cover"])))
+        else:
+            idx = cover.placeholder(wrap(song["artist"], 9)[:4], font.G)
+        cover.preview(idx).save(os.path.join(build, f"cover{i}.png"))
+        out.append(f"Cover{i}:\n" + font.db_lines(cover.to_tiles(idx)))
+    # Header: unique inverted glyph tiles + tile map
+    header = check_text(vol["header"].center(20))
+    assert len(header) == 20
+    uniq = sorted(set(header))
+    assert len(uniq) <= COVER_BASE - HEADER_BASE, "header uses too many different letters"
+    tiles = []
+    for ch in uniq:
+        tiles += font.tile_bytes(font.glyph_rows(ch, invert=True))
+    out.append('SECTION "Header text", ROM0\nHeaderTiles:\n' + font.db_lines(tiles) + "HeaderTilesEnd:\n")
+    out.append("HeaderMap:\n    db " + ",".join(str(HEADER_BASE + uniq.index(c)) for c in header) + "\n")
+    # NR50 lookup: page for the high nibble of a byte, then for the low nibble
+    out.append('SECTION "NR50 LUT", ROM0, ALIGN[8]\nNr50Lut:\n')
+    for shift in (4, 0):
+        out.append(font.db_lines([nr50(min(b >> shift & 15, LEVELS - 1)) for b in range(256)]))
+    open(os.path.join(build, "songs.inc"), "w").write("".join(out))
+    print(f"  {len(audio)} bytes of data in {nbanks} banks (+ bank 0)")
 
 
 if __name__ == "__main__":

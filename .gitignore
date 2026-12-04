@@ -2,5 +2,6 @@
 music/
 build/
 *.gb
+covers/
 *.wav
 __pycache__/

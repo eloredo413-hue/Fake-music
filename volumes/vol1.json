@@ -1,0 +1,20 @@
+{
+ "header": "JUKEBOX VOLUME 1",
+ "rom_mb": 8,
+ "songs": [
+  {"file": "../music/db1067a0-Dirty_Work.mp3", "cover": "../covers/cant_buy_a_thrill.jpg",
+   "short": "DIRTY WORK", "title": "DIRTY WORK", "artist": "STEELY DAN"},
+  {"file": "../music/912a8939-Journey_-_Dont_Stop_Believin_Official_Audio.mp3", "cover": "../covers/escape.jpg",
+   "short": "DONT STOP BELIEVIN", "title": "DON'T STOP BELIEVIN'", "artist": "JOURNEY"},
+  {"file": "../music/ad108dd9-Joy_Division_-_Shadowplay.mp3", "cover": "../covers/unknown_pleasures.jpg",
+   "short": "SHADOWPLAY", "title": "SHADOWPLAY", "artist": "JOY DIVISION"},
+  {"file": "../music/9d2d6ed9-Layla.mp3", "cover": "../covers/layla.jpg",
+   "short": "LAYLA", "title": "LAYLA", "artist": "DEREK AND THE DOMINOS"},
+  {"file": "../music/119d0bdd-Kenny_Loggins_-_Footloose_Audio.mp3", "cover": "../covers/footloose.jpg",
+   "short": "FOOTLOOSE", "title": "FOOTLOOSE", "artist": "KENNY LOGGINS"},
+  {"file": "../music/b642c1ad-Michael_Jackson_-_Billie_Jean_Official_Video.mp3", "cover": "../covers/thriller.jpg",
+   "short": "BILLIE JEAN", "title": "BILLIE JEAN", "artist": "MICHAEL JACKSON"},
+  {"file": "../music/5753fa26-The_Police_-_Dont_Stand_So_Close_To_Me_Official_Music_Video.mp3", "cover": null,
+   "short": "DON'T STAND SO...", "title": "DON'T STAND SO CLOSE TO ME", "artist": "THE POLICE"}
+ ]
+}
