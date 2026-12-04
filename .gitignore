@@ -1,0 +1,5 @@
+# Copyrighted audio and anything built from it stays out of the repo
+music/
+build/
+*.gb
+*.wav
