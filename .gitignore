@@ -3,3 +3,4 @@ music/
 build/
 *.gb
 *.wav
+__pycache__/
