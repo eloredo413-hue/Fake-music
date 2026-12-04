@@ -18,8 +18,8 @@ spectrum visualizer. Each "volume" is one ROM with up to 7 songs.
 ## Building
 Needs Python 3 with numpy and Pillow, ffmpeg and [RGBDS](https://rgbds.gbdev.io/) (0.9+).
 
-    ./build.sh volumes/vol1.json        # -> jukebox_vol1.gb, ROM size from the JSON (8 MB)
-    ./build.sh volumes/vol1.json 4      # -> jukebox_vol1_4mb.gb
+    ./build.sh volumes/vol1.json        # -> Jukebox_Volume_1.gb, ROM size from the JSON (8 MB)
+    ./build.sh volumes/vol1.json 4      # -> Jukebox_Volume_1_4MB_fast.gb
 
 A volume file names the header text, ROM size and songs. Each song has an MP3, cover art
 (optional; songs without one get a text placeholder), a list name (up to 18 characters) and a
