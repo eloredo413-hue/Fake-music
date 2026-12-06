@@ -35,6 +35,7 @@ PANEL_COLS = 12
 PANEL_ROWS = 4
 COVER_BASE = 96           # first tile of the cover art
 HEADER_BASE = 78          # first tile of the inverted header text
+COLOR_COVER_SIZE = 896    # GBC cover: 784 tile bytes, 49 attributes, 48 palette bytes, padding
 
 
 def duration(path):
@@ -163,8 +164,15 @@ def nr50(code):
     return (left - 1) << 4 | (right - 1)
 
 
+def cover_index(song, base):
+    """4-shade cover for the original Game Boy (a text card when there's no art)."""
+    if song.get("cover"):
+        return cover.quantize(cover.load_gray(os.path.join(base, song["cover"])))
+    return cover.placeholder(wrap(song["artist"], 9)[:4], font.G)
+
+
 def choose_rate(durations, rom_bytes):
-    avail = rom_bytes - BANK_SIZE                    # bank 0 holds the code
+    avail = rom_bytes - BANK_SIZE - COLOR_COVER_SIZE * (len(durations) + 1)  # bank 0 = code
     for n in range(32, 257):
         rate = TIMER_CLOCK / n
         bps = rate / 32
@@ -218,6 +226,21 @@ def main():
     for v in viz:
         viz_off.append(len(audio))
         audio += v
+    # Game Boy Color covers follow (16-byte aligned, so a 16-byte copy never crosses a bank).
+    while len(audio) % 16:
+        audio.append(0)
+    color_off = []
+    for i, song in enumerate(songs):
+        idx = cover_index(song, base)
+        if song.get("cover"):
+            cidx, assign, pals = cover.quantize_color(cover.load_rgb(os.path.join(base, song["cover"])))
+        else:
+            cidx, assign, pals = cover.placeholder_color(idx)
+        cover.preview_color(cidx, assign, pals).save(os.path.join(build, f"cover{i}_color.png"))
+        blob = cover.to_tiles(cidx) + [2 + int(p) for p in assign] + cover.cgb_palette_bytes(pals)
+        blob += [0] * (COLOR_COVER_SIZE - len(blob))
+        color_off.append(len(audio) + BANK_SIZE)
+        audio += bytes(blob)
     if len(audio) + BANK_SIZE > rom_bytes:
         sys.exit(f"data too large: {len(audio)} bytes")
     open(os.path.join(build, "audio.bin"), "wb").write(audio)
@@ -233,6 +256,7 @@ def main():
            f"DEF TIMER_TMA EQU {256 - n}\n",
            f"DEF BLOCKS_PER_SEC EQU {round(bps)}\n",
            f"DEF VIZ_K EQU {viz_k}\n",
+           f"DEF COLOR_COVER_SIZE EQU {COLOR_COVER_SIZE}\n",
            f"DEF NR50_CENTER EQU ${nr50((LEVELS - 1) // 2):02X}\n",
            'SECTION "SongTable", ROM0\nSongTable:\n']
     for i, (e, song) in enumerate(zip(entries, songs)):
@@ -249,7 +273,8 @@ def main():
                    f"    db ${voff & 255:02X}, ${voff >> 8 & 255:02X}, ${voff >> 16:02X}\n"
                    f"    db ${start & 255:02X}, ${start >> 8 & 255:02X}, ${start >> 16:02X}\n"
                    f"    dw {e['secs']}\n"
-                   f"    ds 7, 0\n")                     # pad the entry to 32 bytes
+                   f"    db ${color_off[i] & 255:02X}, ${color_off[i] >> 8 & 255:02X}, ${color_off[i] >> 16:02X}\n"
+                   f"    ds 4, 0\n")                     # pad the entry to 32 bytes
     for i, song in enumerate(songs):
         lines = wrap(song["title"], PANEL_COLS) + wrap(song["artist"], PANEL_COLS)
         lines += [""] * (PANEL_ROWS - len(lines))
@@ -258,10 +283,7 @@ def main():
     # Cover art
     out.append('SECTION "Covers", ROM0\n')
     for i, song in enumerate(songs):
-        if song.get("cover"):
-            idx = cover.quantize(cover.load_gray(os.path.join(base, song["cover"])))
-        else:
-            idx = cover.placeholder(wrap(song["artist"], 9)[:4], font.G)
+        idx = cover_index(song, base)
         cover.preview(idx).save(os.path.join(build, f"cover{i}.png"))
         out.append(f"Cover{i}:\n" + font.db_lines(cover.to_tiles(idx)))
     # Header: unique inverted glyph tiles + tile map

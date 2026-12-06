@@ -2,6 +2,7 @@
 music/
 build/
 *.gb
+*.gbc
 covers/
 *.wav
 __pycache__/

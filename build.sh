@@ -8,13 +8,13 @@ cd "$(dirname "$0")"
 VOL="$1"; SIZE="$2"
 NAME=$(basename "$VOL" .json)
 NUM=$(echo "$NAME" | tr -cd 0-9)
-OUT="Jukebox_Volume_${NUM}${SIZE:+_${SIZE}MB_fast}.gb"
+OUT="Jukebox_Volume_${NUM}${SIZE:+_${SIZE}MB_fast}.gbc"
 B="build/${NAME}${SIZE:+_${SIZE}mb}"
 mkdir -p "$B"
-python3 tools/font.py build/font.inc
+[ -f build/font.inc ] || python3 tools/font.py build/font.inc
 python3 tools/convert.py "$VOL" "$B" $SIZE
 rgbasm -I "$B/" -I build/ -o "$B/main.o" src/main.asm
 rgblink -n "$B/jukebox.sym" -o "$OUT" "$B/main.o"
 TITLE="JUKEBOX VOL $NUM"
-rgbfix -v -p 0xFF -m MBC5 -t "$TITLE" "$OUT"
+rgbfix -v -c -p 0xFF -m MBC5 -t "$TITLE" "$OUT"
 ls -l "$OUT"

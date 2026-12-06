@@ -33,6 +33,9 @@ DEF rSCX   EQU $FF43
 DEF rLY    EQU $FF44
 DEF rBGP   EQU $FF47
 DEF rIE    EQU $FFFF
+DEF rVBK   EQU $FF4F        ; Game Boy Color: VRAM bank (1 = tile attributes)
+DEF rBCPS  EQU $FF68        ; Game Boy Color: background palette index
+DEF rBCPD  EQU $FF69        ; Game Boy Color: background palette data
 
 DEF IEF_VBLANK EQU %001
 DEF IEF_TIMER  EQU %100
@@ -110,6 +113,7 @@ hVBlank:    ds 1
 hHalf:      ds 1   ; 1 = high nibble was just played
 hCount:     ds 1   ; scratch
 hEnd:
+hCGB:       ds 1   ; 1 on a Game Boy Color / Advance (not cleared at start)
 
 SECTION "WRAM vars", WRAM0
 wJoyHeld:   ds 1
@@ -147,7 +151,9 @@ wPixelSave: ds 1
 wVizCntSave: ds 1
 wVizRaw:    ds 8   ; 14 levels, 4 bits each
 wHeights:   ds 14  ; bar heights in pixels
+wSrc:       ds 3   ; ROM offset being copied (colour cover)
 wEnd:
+wColor:     ds COLOR_COVER_SIZE ; colour cover: tiles, attributes, palettes
 
 ; ---- Vectors ----------------------------------------------------------
 SECTION "VBlank vector", ROM0[$40]
@@ -290,6 +296,12 @@ TimerISR:
 SECTION "Main", ROM0
 Start:
     di
+    cp $11                  ; the boot ROM leaves a = $11 on a Game Boy Color
+    ld a, 0
+    jr nz, .notCGB
+    inc a
+.notCGB
+    ldh [hCGB], a
     ld sp, $E000
     xor a
     ldh [rIE], a
@@ -373,6 +385,7 @@ Start:
     xor a
     ld [$3000], a
 
+    call InitColors
     call DrawStatic
     xor a
     call LoadCover          ; show the first song's cover until one is played
@@ -1146,11 +1159,15 @@ UpdateProgress:
 ; a = song index: copy its 49 cover tiles into VRAM
 LoadCover:
     call GetEntry
+    ldh a, [hCGB]
+    and a
+    jp nz, LoadColorCover
     ld bc, 15
     add hl, bc
     ld a, [hl+]
     ld e, a
     ld d, [hl]
+CopyCoverTiles:
     ld hl, $8000 + T_COVER * 16
     ld bc, 49 * 16
 .loop
@@ -1166,6 +1183,7 @@ LoadCover:
     ret
 
 DrawArt:
+    call SetArtColors
     ld a, [wView]
     and a
     jp nz, DrawViz
@@ -1501,6 +1519,45 @@ DrawPlayingMarks:
     ld a, c
     cp NUM_SONGS
     jr c, .loop
+
+    ; Game Boy Color: the playing song's row uses the accent colours
+    ldh a, [hCGB]
+    and a
+    ret z
+    ld a, 1
+    ldh [rVBK], a
+    vaddr 1, ROW_LIST
+    ld c, 0
+.attrRow
+    ld a, [wState]
+    and a
+    jr z, .plain
+    ld a, [wPlaying]
+    cp c
+    ld a, 1
+    jr z, .attr
+.plain
+    xor a
+.attr
+    ld d, a
+    ld e, 19
+.attrCol
+    ld a, d
+    call SafeWrite
+    dec e
+    jr nz, .attrCol
+    ld a, l
+    add a, 32 - 19
+    ld l, a
+    adc a, h
+    sub l
+    ld h, a
+    inc c
+    ld a, c
+    cp NUM_SONGS
+    jr c, .attrRow
+    xor a
+    ldh [rVBK], a
     ret
 
 DrawStateIcon:
@@ -1529,6 +1586,231 @@ DrawMode:
     ld d, [hl]
     vaddr COL_INFO, ROW_MODE
     jp PrintStr
+
+; ---- Game Boy Color ------------------------------------------------------------
+; Palettes 0 (text) and 1 (accent), and the attribute map. LCD is off.
+InitColors:
+    ldh a, [hCGB]
+    and a
+    ret z
+    ld a, $80
+    ldh [rBCPS], a
+    ld hl, UIPalettes
+    ld b, UIPalettesEnd - UIPalettes
+.pal
+    ld a, [hl+]
+    ldh [rBCPD], a
+    dec b
+    jr nz, .pal
+    ld a, 1
+    ldh [rVBK], a
+    ld hl, $9800
+    ld bc, $400
+.clear
+    xor a
+    ld [hl+], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, .clear
+    ld a, 1
+    ld hl, $9800            ; header
+    ld b, 20
+.hdr
+    ld [hl+], a
+    dec b
+    jr nz, .hdr
+    ld hl, $9800 + (ROW_ART - 1) * 32
+    ld b, 20
+.div
+    ld [hl+], a
+    dec b
+    jr nz, .div
+    ld hl, $9800 + ROW_BAR * 32 + COL_INFO
+    ld b, 12
+.bar
+    ld [hl+], a
+    dec b
+    jr nz, .bar
+    xor a
+    ldh [rVBK], a
+    ret
+
+; hl = song entry. Copy its colour cover from ROM (banked, next to the audio)
+; to wColor, 16 bytes at a time, then show the tiles and colours.
+LoadColorCover:
+    ld bc, 25
+    add hl, bc
+    ld a, [hl+]
+    ld [wSrc], a
+    ld a, [hl+]
+    ld [wSrc + 1], a
+    ld a, [hl]
+    ld [wSrc + 2], a
+    ld de, wColor
+    ld a, COLOR_COVER_SIZE / 16
+    ldh [hCount], a
+.chunk
+    push de
+    ; bank = offset >> 14 (9 bits), address = $4000 | (offset & $3FFF)
+    ld a, [wSrc + 1]
+    ld h, a
+    ld a, [wSrc + 2]
+    ld e, a
+    ld a, h
+    rlca
+    rlca
+    and 3
+    ld d, a
+    ld a, e
+    add a, a
+    add a, a
+    or d
+    ld c, a
+    ld a, e
+    rlca
+    rlca
+    and 1
+    ld b, a
+    ld a, h
+    and $3F
+    or $40
+    ld h, a
+    ld a, [wSrc]
+    ld l, a
+    pop de
+    di                      ; borrow the ROM bank from the audio ISR
+    ld a, c
+    ld [$2000], a
+    ld a, b
+    ld [$3000], a
+REPT 16
+    ld a, [hl+]
+    ld [de], a
+    inc de
+ENDR
+    ldh a, [hBankLo]
+    ld [$2000], a
+    ldh a, [hBankHi]
+    ld [$3000], a
+    ei
+    ld a, [wSrc]
+    add a, 16
+    ld [wSrc], a
+    ld a, [wSrc + 1]
+    adc a, 0
+    ld [wSrc + 1], a
+    ld a, [wSrc + 2]
+    adc a, 0
+    ld [wSrc + 2], a
+    ldh a, [hCount]
+    dec a
+    ldh [hCount], a
+    jp nz, .chunk
+    call SetArtColors
+    ld de, wColor
+    jp CopyCoverTiles
+
+; Attributes and palettes 2..7 for the art area: the cover's own, or the
+; visualizer's (red at the top, then orange, yellow, green).
+SetArtColors:
+    ldh a, [hCGB]
+    and a
+    ret z
+    ld a, [wView]
+    and a
+    ld de, wColor + 49 * 16
+    jr z, .attrs
+    ld de, VizAttrs
+.attrs
+    ld a, 1
+    ldh [rVBK], a
+    vaddr 0, ROW_ART
+    ld c, 49
+.attr
+    ld a, [de]
+    inc de
+    call SafeWrite
+    ld a, l
+    and 31
+    cp 7
+    jr nz, .same
+    push de
+    ld de, 32 - 7
+    add hl, de
+    pop de
+.same
+    dec c
+    jr nz, .attr
+    xor a
+    ldh [rVBK], a
+    ld a, [wView]
+    and a
+    ld de, wColor + 49 * 16 + 49
+    jr z, .pals
+    ld de, VizPalettes
+.pals
+    ld a, $80 | (2 * 8)     ; palette 2, colour 0, auto-increment
+    ldh [rBCPS], a
+    ld c, 6 * 8
+.palByte
+    ld a, [de]
+    inc de
+    ld b, a
+.wait
+    ldh a, [rSTAT]          ; palette RAM is locked while the screen is drawn
+    and 2
+    jr nz, .wait
+    di
+    ldh a, [rSTAT]
+    and 2
+    jr z, .write
+    ei
+    jr .wait
+.write
+    ld a, b
+    ldh [rBCPD], a
+    ei
+    dec c
+    jr nz, .palByte
+    ret
+
+MACRO rgb ; r, g, b (0..31)
+    dw (\1) | (\2) << 5 | (\3) << 10
+ENDM
+UIPalettes:
+    rgb 31, 31, 27          ; 0: text
+    rgb 23, 24, 22
+    rgb 12, 13, 17
+    rgb 2, 3, 7
+    rgb 31, 31, 27          ; 1: accent (header, divider, progress, playing song)
+    rgb 22, 24, 30
+    rgb 13, 16, 27
+    rgb 4, 7, 24
+UIPalettesEnd:
+VizPalettes:
+    rgb 31, 31, 27          ; red
+    rgb 31, 31, 27
+    rgb 31, 31, 27
+    rgb 30, 5, 4
+    rgb 31, 31, 27          ; orange
+    rgb 31, 31, 27
+    rgb 31, 31, 27
+    rgb 31, 15, 2
+    rgb 31, 31, 27          ; yellow
+    rgb 31, 31, 27
+    rgb 31, 31, 27
+    rgb 27, 25, 2
+    rgb 31, 31, 27          ; green
+    rgb 31, 31, 27
+    rgb 31, 31, 27
+    rgb 5, 22, 6
+    ds 16, 0
+VizAttrs:
+    ds 7, 2
+    ds 7, 3
+    ds 7, 4
+    ds 28, 5
 
 ; ---- Helpers -----------------------------------------------------------------
 ; hl = SongTable + a * 32
