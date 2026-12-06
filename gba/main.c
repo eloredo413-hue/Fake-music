@@ -331,8 +331,8 @@ static void draw_skin(void) {
     fill_bg(0, 0, 240, 160);
     /* title bar */
     for (int y = 0; y < 12; ++y) hfill(0, y, 240, mix(RGB(4, 10, 25), RGB(12, 20, 31), y < 6 ? y * 40 : (11 - y) * 40));
-    char buf[40], *p = cat(buf, "JUKEBOX ADVANCE - ");
-    cat(p, VOL->title);
+    char buf[40], *p = cat(buf, "JUKEBOX ADVANCE");
+    if (VOL->title[0]) cat(cat(p, " - "), VOL->title);   /* the ROM maker allows no name */
     text(4, 3, buf, 34, C_TITLE, 1);
     for (int k = 0; k < 3; ++k) {                  /* decorative window buttons */
         int x = 211 + k * 9;
