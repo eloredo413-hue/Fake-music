@@ -123,6 +123,7 @@ button:focus-visible,.drop:focus-visible,.art:focus-visible,select:focus-visible
 .fab:hover{background:var(--accent-dark);box-shadow:var(--z3)}
 .install{display:none;position:fixed;left:50%;bottom:0;transform:translateX(-50%);background:#323232;color:#fff;border-radius:2px 2px 0 0;padding:6px 8px 6px 24px;min-width:288px;max-width:568px;align-items:center;gap:24px;z-index:7;box-shadow:var(--z2)}
 .install.on{display:flex}
+body:has(.install.on) .fab{bottom:88px}
 .install .btn{color:#FF80AB}
 @media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}.fields{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.appbar{position:static}.tabs button{padding:0 12px}.track{grid-template-columns:64px minmax(0,1fr)}.art,.art canvas{width:64px;height:64px}.tools{grid-column:1/-1;flex-direction:row;justify-content:flex-end}.row2{grid-template-columns:minmax(0,1fr)}}
