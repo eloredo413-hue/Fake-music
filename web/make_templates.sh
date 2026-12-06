@@ -48,6 +48,9 @@ gb = open("build/template/gb_template.bin", "rb").read()
 src = open("web/app.html").read()
 import json; sys.path.insert(0, "tools"); import font
 src = src.replace("__FONT__", json.dumps(font.G))
+import re, base64
+db = bytes(int(h, 16) for h in re.findall(r"\$([0-9A-Fa-f]{2})", open("build/font.inc").read().split("FontTiles:")[1]))
+src = src.replace("__GB_TILES__", base64.b64encode(db[:78 * 16]).decode())
 src = src.replace("__GB_TEMPLATE__", base64.b64encode(gb).decode()).replace("__GBA_TEMPLATE__", base64.b64encode(gba).decode())
 open("web/index.html", "w").write(src)
 print("templates: GB", len(gb), "bytes, GBA", len(gba), "bytes")
