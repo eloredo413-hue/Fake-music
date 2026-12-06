@@ -36,7 +36,8 @@ so a 4 MB ROM loads in about half the time of an 8 MB one, at roughly half the s
 * Channel 3 outputs a constant level. A timer interrupt writes the master-volume register NR50 once
   per sample, so the volume *is* the waveform. Left and right (1-8 each) are set separately, which
   gives 15 output levels. This behaves the same on every Game Boy model.
-* Audio is 4 bits per sample, normalised, soft-clipped and noise-shaped (`tools/convert.py`).
+* Audio is 4 bits per sample: compressed for loudness (about +4 dB), soft-clipped and noise-shaped
+  (`tools/convert.py`). Set `"loudness": 0` in a volume file for the gentler original mastering.
 * The visualizer is precomputed: 14 log-spaced bands about 30 times a second, stored after the
   audio and read from ROM in step with playback.
 * Album art is 56x56 pixels in 4 shades, with error-diffusion dithering (`tools/cover.py`).

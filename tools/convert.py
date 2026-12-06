@@ -57,10 +57,32 @@ def trim(x, rate):
     return (nz[0], nz[-1] + 1) if len(nz) else (0, len(x))
 
 
-def to_4bit(x):
+def compress(x, rate, thr_db=-20, ratio=3.0):
+    """Dynamic range compression: quiet parts are turned up so the song is
+    louder on average (the hardware's maximum level can't go higher)."""
+    blk = max(1, int(rate * 0.01))                        # 10 ms blocks
+    n = len(x) // blk
+    rms = np.sqrt((x[:n * blk].reshape(n, blk) ** 2).mean(1) + 1e-12)
+    env = np.empty(n)
+    e = rms[0]
+    for i, r in enumerate(rms):                           # fast attack, ~330 ms release
+        e = r if r > e else e * 0.97 + r * 0.03
+        env[i] = e
+    lvl = 20 * np.log10(env / np.percentile(env, 95) + 1e-9)
+    gain_db = (np.where(lvl > thr_db, (thr_db - lvl) * (1 - 1 / ratio), 0)
+               - thr_db * (1 - 1 / ratio))
+    gain = np.interp(np.arange(len(x)), np.arange(n) * blk + blk / 2, 10 ** (gain_db / 20))
+    return x * gain
+
+
+def to_4bit(x, rate, loudness=1):
     x = x - np.mean(x)
-    ref = np.percentile(np.abs(x), 99.7) or 1.0
-    x = np.tanh(1.15 * x / ref) / np.tanh(1.15)          # loud, soft-clipped
+    if loudness:
+        x = compress(x, rate)
+        peak, drive = np.percentile(np.abs(x), 99.0) or 1.0, 2.2
+    else:                                                 # the original, gentler mastering
+        peak, drive = np.percentile(np.abs(x), 99.7) or 1.0, 1.15
+    x = np.tanh(drive * x / peak) / np.tanh(drive)        # loud, soft-clipped
     x = (x + 1.0) * (LEVELS - 1) / 2                      # 0 .. 14
     out = np.empty(len(x), dtype=np.uint8)
     err = 0.0
@@ -179,7 +201,7 @@ def main():
     for i, (song, path) in enumerate(zip(songs, files)):
         x = decode(path, round(rate), int(rate * 0.45))
         a, b = trim(x, rate)
-        data, nblocks = pack(to_4bit(x[a:b]))
+        data, nblocks = pack(to_4bit(x[a:b], rate, vol.get("loudness", 1)))
         nframes = nblocks // viz_k + 2
         lev = spectrum_frames(path, a / round(rate), nframes, frame_secs)
         frames = np.zeros((nframes, 16), dtype=np.uint8)
