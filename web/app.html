@@ -4,91 +4,105 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jukebox ROM Maker</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<meta name="theme-color" content="#000080">
+<meta name="description" content="Turn MP3s and album covers into a jukebox ROM for Game Boy, Game Boy Color or Game Boy Advance.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
-/* VOICE everyday tool, a little playful
-   IDEA a cartridge workbench: the grey Game Boy shell, its green screen, the plum A/B buttons
-   PICTURE the cartridge itself: label = your songs, filling as you add them; it becomes the download
-   COLOUR shell grey ground, screen green for live output, plum accent for the one action
-   TYPE Silkscreen for labels on the cartridge, IBM Plex Sans for everything you read
-   LAYOUT cartridge + settings across the top, track list below; stacked on a phone */
-:root{color-scheme:light dark;--bg:light-dark(#d9d8d2,#1d1e22);--shell:light-dark(#c6c5bd,#2a2b31);--panel:light-dark(#efeee9,#24252b);--ink:light-dark(#1d1d22,#ecebe6);--dim:light-dark(#5d5d66,#a3a3ad);--line:light-dark(#b0afa7,#3c3d45);--scr0:#9bbc0f;--scr1:#8bac0f;--scr2:#306230;--scr3:#0f380f;--plum:#9c2c64;--plum2:#7d1f4f}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Web 1.0: a 1997 personal home page. Grey 3D bevels, Times, blue underlined links,
+   <hr> rules, a tiled background, a table-like panel layout. No web fonts: works offline. */
+:root{color-scheme:light;--grey:#c0c0c0;--hi:#ffffff;--lo:#808080;--dk:#000000;--navy:#000080;--scr0:#9bbc0f;--scr1:#8bac0f;--scr2:#306230;--scr3:#0f380f}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
-h1,h2,.px{font-family:Silkscreen,monospace;font-weight:400;letter-spacing:0}
-h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 6px}
-h2{font-size:20px;margin:0 0 12px}
-p{margin:0 0 10px}
-.wrap{max-width:1180px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px)}
-.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,3vw,40px);align-items:start}
-.lede{color:var(--dim);max-width:60ch}
-.cart{background:var(--shell);border-radius:10px 10px 10px 34px;padding:18px 18px 22px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.12),inset 0 2px 0 rgba(255,255,255,.35);position:relative}
-.cart:before{content:"";position:absolute;left:24px;right:24px;top:8px;height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.15) 0 8px,transparent 8px 12px)}
-.label{margin-top:16px;background:var(--scr0);color:var(--scr3);border-radius:6px;padding:14px;border:3px solid var(--scr2);min-height:250px;display:grid;grid-template-rows:auto 1fr auto;gap:10px}
-.label .vol{font-family:Silkscreen,monospace;font-size:22px;line-height:1.1;word-break:break-word}
-.covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;align-content:start}
-.covers canvas{width:100%;aspect-ratio:1;image-rendering:pixelated;background:var(--scr1);border:2px solid var(--scr2);display:block}
-.covers .empty{aspect-ratio:1;border:2px dashed var(--scr2);opacity:.45}
-.meter{font-family:Silkscreen,monospace;font-size:13px}
-.bar{height:10px;background:var(--scr1);border:2px solid var(--scr2);margin-top:4px}
-.bar i{display:block;height:100%;background:var(--scr3);width:0;transition:width .3s}
-.bar.over i{background:#a01818}
-.controls{display:grid;gap:14px;align-content:start}
-fieldset{border:0;padding:0;margin:0}
-legend,.lab{font-size:14px;font-weight:600;margin-bottom:6px;color:var(--ink)}
+body{background:#008080 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='%23008080'/%3E%3Crect width='1' height='1' fill='%23006a6a'/%3E%3Crect x='4' y='4' width='1' height='1' fill='%23006a6a'/%3E%3C/svg%3E");color:#000;font:16px/1.4 "Times New Roman",Times,serif;overflow-x:clip}
+a{color:#0000ee}a:visited{color:#551a8b}
+.wrap{max-width:900px;margin:16px auto;background:var(--grey);border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--lo),inset 1px 1px #dfdfdf;padding:0 0 12px}
+.titlebar{background:linear-gradient(90deg,var(--navy),#1084d0);color:#fff;font:bold 14px Arial,Helvetica,sans-serif;padding:4px 6px;display:flex;justify-content:space-between;align-items:center}
+.titlebar span:last-child{display:flex;gap:2px}
+.titlebar b{display:inline-grid;place-items:center;width:16px;height:14px;background:var(--grey);color:#000;font:bold 10px Arial,sans-serif;border:1px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi)}
+.page{padding:10px 16px}
+h1{font:bold 36px/1.1 "Times New Roman",Times,serif;text-align:center;margin:8px 0 2px;color:var(--navy);text-shadow:2px 2px 0 #fff}
+.sub{text-align:center;font-style:italic;margin:0 0 6px}
+.blink{color:#c00000;font-weight:bold;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{visibility:hidden}}
+hr{border:0;border-top:1px solid var(--lo);border-bottom:1px solid var(--hi);margin:10px 0}
+p{margin:0 0 8px}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start}
+.lede{margin:0 0 10px}
+.box{border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);padding:8px;background:var(--grey)}
+.cart{border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);padding:6px;background:#fff}
+.cart .cap{font:bold 13px Arial,sans-serif;margin:0 0 4px}
+.label{background:var(--scr0);color:var(--scr3);padding:10px;border:2px solid var(--scr3);min-height:220px;display:grid;grid-template-rows:auto 1fr auto;gap:8px}
+.label .vol{font:bold 18px "Courier New",Courier,monospace;word-break:break-word}
+.covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:4px;align-content:start}
+.covers canvas{width:100%;aspect-ratio:1;image-rendering:pixelated;background:var(--scr1);border:1px solid var(--scr3);display:block}
+.covers .empty{aspect-ratio:1;border:1px dashed var(--scr2);opacity:.5}
+.meter{font:13px "Courier New",Courier,monospace}
+.bar{height:14px;background:#fff;border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);margin-top:4px}
+.bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--navy) 0 8px,transparent 8px 10px)}
+.bar.over i{background:repeating-linear-gradient(90deg,#c00000 0 8px,transparent 8px 10px)}
+.controls{display:grid;gap:10px;align-content:start}
+fieldset{border:2px groove #fff;padding:6px 8px 8px;margin:0}
+legend,.lab{font:bold 14px Arial,Helvetica,sans-serif}
+.lab{display:grid;gap:3px}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
-.seg button{flex:1 1 140px}
-button,.btn{font:600 15px/1.2 "IBM Plex Sans",sans-serif;min-height:44px;padding:10px 14px;border-radius:8px;border:2px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
-button:hover{border-color:var(--dim)}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--plum);outline-offset:2px}
-.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.go{background:var(--plum);border-color:var(--plum2);color:#fff;font-size:17px;border-radius:999px;padding:12px 26px;box-shadow:0 4px 0 var(--plum2)}
-.go:active{transform:translateY(3px);box-shadow:0 1px 0 var(--plum2)}
-.go:disabled{opacity:.45;cursor:not-allowed}
-input[type=text],select{font:16px "IBM Plex Sans",sans-serif;width:100%;min-height:44px;padding:8px 10px;border-radius:8px;border:2px solid var(--line);background:var(--panel);color:var(--ink)}
-.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
-.drop{border:3px dashed var(--line);border-radius:14px;padding:22px;text-align:center;background:var(--panel);cursor:pointer}
-.drop.hot{border-color:var(--plum);background:color-mix(in srgb,var(--plum) 10%,var(--panel))}
+.seg button{flex:1 1 160px}
+button{font:13px Arial,Helvetica,sans-serif;color:#000;min-height:32px;padding:4px 12px;background:var(--grey);border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--lo),inset 1px 1px #dfdfdf;border-radius:0;cursor:pointer}
+button:active,.seg button[aria-pressed=true]{border-color:var(--dk) var(--hi) var(--hi) var(--dk);box-shadow:inset 1px 1px var(--lo);background:#d4d4d4}
+.seg button[aria-pressed=true]{font-weight:bold}
+button:focus-visible,input:focus-visible,select:focus-visible,.drop:focus-visible,.art:focus-visible{outline:1px dotted #000;outline-offset:-5px}
+button:disabled{color:var(--lo);text-shadow:1px 1px #fff;cursor:default}
+.go{font-weight:bold;font-size:15px;min-height:36px;padding:6px 20px}
+input[type=text],select{font:15px "Times New Roman",Times,serif;width:100%;min-height:30px;padding:3px 5px;border-radius:0;background:#fff;color:#000;border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);box-shadow:inset 1px 1px var(--dk)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.drop{border:2px dashed #000;padding:14px;text-align:center;background:#ffffe1;cursor:pointer}
+.drop.hot{background:#ffff99}
 .drop strong{display:block;font-size:18px}
-.hint{color:var(--dim);font-size:14px}
-.tracks{display:grid;gap:10px;margin-top:16px;padding:0;list-style:none}
-.track{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:14px;align-items:start;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:12px}
-.art{position:relative;width:88px;height:88px;border-radius:6px;overflow:hidden;cursor:pointer;background:var(--shell);display:grid;place-items:center;font-size:12px;color:var(--dim);text-align:center}
-.art canvas{width:88px;height:88px;image-rendering:pixelated;display:block}
-.art small{position:absolute;inset:auto 0 0 0;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:2px;opacity:0;transition:opacity .15s}
+.hint{font-size:14px}
+.warn{color:#c00000;font-weight:bold}
+.tracks{display:grid;gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.track{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:10px;align-items:start;background:var(--grey);border:2px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);padding:8px}
+.art{position:relative;width:84px;height:84px;cursor:pointer;background:#fff;border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);display:grid;place-items:center}
+.art canvas{width:80px;height:80px;image-rendering:pixelated;display:block}
+.art small{position:absolute;inset:auto 0 0 0;background:#ffffe1;color:#000;border-top:1px solid #000;font:11px Arial,sans-serif;text-align:center;padding:1px;opacity:0}
 .art:hover small,.art:focus-visible small{opacity:1}
-.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.fields label{font-size:13px;color:var(--dim);display:grid;gap:2px}
-.fields input{min-height:40px;font-size:16px;padding:6px 8px}
-.meta{font-size:13px;color:var(--dim);margin-top:6px}
-.meta b{color:var(--ink);font-weight:600}
-.warn{color:#b3261e}
-.tools{display:flex;flex-direction:column;gap:6px}
-.tools button{min-height:36px;padding:4px 10px;font-size:14px}
-.status{margin-top:18px;background:var(--scr3);color:var(--scr0);border-radius:12px;padding:16px 18px;font-family:Silkscreen,monospace;font-size:14px;display:none}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.fields label{font:12px Arial,Helvetica,sans-serif;display:grid;gap:2px}
+.meta{font-size:14px;margin-top:4px}
+.tools{display:flex;flex-direction:column;gap:4px}
+.tools button{min-height:26px;padding:2px 10px}
+.status{margin-top:12px;background:#000;color:#c0c0c0;border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);padding:8px 10px;font:14px "Courier New",Courier,monospace;display:none}
 .status.on{display:block}
-.status .bar{background:var(--scr2);border-color:var(--scr2)}
-.status .bar i{background:var(--scr0)}
-.status ol{margin:10px 0 0;padding-left:20px;max-height:170px;overflow:auto;font-family:"IBM Plex Sans",sans-serif;font-size:14px}
-.result{display:none;margin-top:14px;align-items:center;gap:14px;flex-wrap:wrap}
+#stepText{color:#fff}
+.status ol{margin:8px 0 0;padding-left:28px;max-height:170px;overflow:auto}
+.result{display:none;margin-top:10px;align-items:center;gap:12px;flex-wrap:wrap}
 .result.on{display:flex}
-.result .go{background:var(--scr0);color:var(--scr3);border-color:var(--scr1);box-shadow:0 4px 0 var(--scr2)}
-.note{font-size:14px;color:var(--dim);margin-top:24px;max-width:75ch}
-@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}.fields{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:520px){.track{grid-template-columns:72px minmax(0,1fr)}.art,.art canvas{width:72px;height:72px}.tools{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}.row2{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+.result #resultText{color:#00ff00}
+.note{font-size:14px;margin-top:10px}
+.install{display:none;background:#ffffe1;border:1px solid #000;padding:6px 8px;margin:8px 0;align-items:center;gap:10px;flex-wrap:wrap}
+.install.on{display:flex}
+.foot{text-align:center;font:12px Arial,Helvetica,sans-serif}
+.badges{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:8px 0}
+.badges span{display:inline-block;width:88px;height:31px;border:1px solid #000;font:bold 9px/1.1 Verdana,Arial,sans-serif;padding:3px;text-align:center;align-content:center}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.fields{grid-template-columns:minmax(0,1fr)}.wrap{margin:0}}
+@media(max-width:520px){.track{grid-template-columns:72px minmax(0,1fr)}.art{width:72px;height:72px}.art canvas{width:68px;height:68px}.tools{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}.row2{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.blink{animation:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="titlebar"><span>Jukebox ROM Maker</span><span aria-hidden="true"><b>_</b><b>&#9633;</b><b>x</b></span></div>
+  <div class="page">
+  <h1>~*~ Jukebox ROM Maker ~*~</h1>
+  <p class="sub">Make your own Game Boy music cartridge! <span class="blink">NEW!</span></p>
+  <div class="install" id="install"><span>&#128190; Install the ROM maker as an app on this computer?</span><button type="button" id="installBtn">Install</button></div>
+  <hr>
   <div class="top">
     <div>
-      <h1>Jukebox ROM maker</h1>
-      <p class="lede">Drop in MP3s and album covers, and this turns them into a jukebox ROM for a Game Boy, Game Boy Color or Game Boy Advance. Everything runs in your browser; your music is never uploaded.</p>
+      <p class="lede">Drop in MP3s and album covers, and this turns them into a jukebox ROM for a <b>Game Boy</b>, <b>Game Boy Color</b> or <b>Game Boy Advance</b>. Everything runs on your computer; your music is never uploaded.</p>
       <div class="cart" aria-label="Your cartridge">
+        <p class="cap">Your cartridge:</p>
         <div class="label">
           <div class="vol" id="labVol">JUKEBOX VOLUME 6</div>
           <div class="covers" id="labCovers"></div>
@@ -97,7 +111,7 @@ input[type=text],select{font:16px "IBM Plex Sans",sans-serif;width:100%;min-heig
       </div>
     </div>
     <div class="controls">
-      <fieldset>
+      <fieldset class="box">
         <legend>Console</legend>
         <div class="seg" id="target">
           <button type="button" data-t="gb" aria-pressed="true">Game Boy / Color (.gbc)</button>
@@ -128,6 +142,10 @@ input[type=text],select{font:16px "IBM Plex Sans",sans-serif;width:100%;min-heig
   </div>
 
   <p class="note">Game Boy ROMs hold up to 7 songs and also run on an original Game Boy (in grey). GBA ROMs hold up to 24 songs. Bigger ROMs sound better but take longer to flash onto a cartridge that erases and rewrites. Text is shown in capitals; letters the Game Boy font doesn't have are dropped. Inside Claude the ROM is saved in a .zip; unzip it before copying it to your cart.</p>
+  <hr>
+  <div class="badges" aria-hidden="true"><span style="background:#000;color:#0f0">MADE WITH<br>NOTEPAD</span><span style="background:#ffd;color:#008">BEST VIEWED<br>800 x 600</span><span style="background:#008;color:#ff0">GAME BOY<br>POWERED</span></div>
+  <p class="foot">&copy; Jukebox ROM Maker &middot; Works offline once installed</p>
+  </div>
 </div>
 
 <script>
@@ -871,6 +889,15 @@ $("save").addEventListener("click", async () => {
   document.body.appendChild(a); a.click(); a.remove();
 });
 sizeOptions(); refresh();
+
+/* installable app: a service worker keeps the page working offline */
+let deferred = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; $("install").classList.add("on"); });
+window.addEventListener("appinstalled", () => $("install").classList.remove("on"));
+$("installBtn").addEventListener("click", async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $("install").classList.remove("on"); });
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {}
+}
 }
 </script>
 </body>

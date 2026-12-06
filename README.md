@@ -25,6 +25,10 @@ Open `web/index.html` in a browser, drop in MP3s (and optionally a cover image p
 Game Boy / Color or Game Boy Advance and press **Build ROM**. Titles, artists and embedded album
 art are read from the MP3 tags. Everything runs locally in the page; nothing is uploaded.
 
+The page can be installed as an app (Chrome/Edge: the install icon in the address bar, or the
+Install button on the page) when it's served over HTTPS, e.g. from GitHub Pages. Once installed it
+works offline.
+
 `web/app.html` is the source; `web/make_templates.sh` builds the player code (without any songs)
 and puts it into `web/index.html`. The Game Boy player reads its song list from a fixed block at
 $2400, so the page only has to fill in that block and add the audio banks.
