@@ -1,0 +1,96 @@
+{
+ "header": "JUKEBOX VOL 2 OF 2",
+ "songs": [
+  {
+   "file": "../music/a5f63ae5-Michael_Jackson_-_Wanna_Be_Startin_Somethin_Audio.mp3",
+   "cover": "../covers/thriller.jpg",
+   "short": "WANNA BE STARTIN'",
+   "title": "WANNA BE STARTIN' SOMETHIN'",
+   "artist": "M. JACKSON"
+  },
+  {
+   "file": "../music/a9387579-Pink_Floyd_-_Money_2023_Remaster.mp3",
+   "cover": "../covers/dark_side_of_the_moon.jpg",
+   "short": "MONEY",
+   "title": "MONEY",
+   "artist": "PINK FLOYD"
+  },
+  {
+   "file": "../music/6214bcce-Blue_Oyster_Cult_-_Dont_Fear_The_Reaper_Audio.mp3",
+   "cover": "../covers/agents_of_fortune.jpg",
+   "short": "DON'T FEAR THE...",
+   "title": "DON'T FEAR THE REAPER",
+   "artist": "BLUE OYSTER CULT"
+  },
+  {
+   "file": "../music/a25df341-Fleetwood_Mac_-_Go_Your_Own_Way_Official_Audio.mp3",
+   "cover": "../covers/rumours.jpg",
+   "short": "GO YOUR OWN WAY",
+   "title": "GO YOUR OWN WAY",
+   "artist": "FLEETWOOD MAC"
+  },
+  {
+   "file": "../music/a1ef0ded-Rush_-_Limelight.mp3",
+   "cover": "../covers/moving_pictures.jpg",
+   "short": "LIMELIGHT",
+   "title": "LIMELIGHT",
+   "artist": "RUSH"
+  },
+  {
+   "file": "../music/1f226f0d-Cars_Remastered_2009.mp3",
+   "cover": "../covers/pleasure_principle.jpg",
+   "short": "CARS",
+   "title": "CARS",
+   "artist": "GARY NUMAN"
+  },
+  {
+   "file": "../music/b63cbb99-Pale_Shelter.mp3",
+   "cover": "../covers/the_hurting.jpg",
+   "short": "PALE SHELTER",
+   "title": "PALE SHELTER",
+   "artist": "TEARS FOR FEARS"
+  },
+  {
+   "file": "../music/f7a7508b-She_Sells_Sanctuary_Remastered.mp3",
+   "cover": "../covers/love_the_cult.jpg",
+   "short": "SHE SELLS SANCTUA.",
+   "title": "SHE SELLS SANCTUARY",
+   "artist": "THE CULT"
+  },
+  {
+   "file": "../music/f972c439-Wang_Chung_-_Dance_Hall_Days.mp3",
+   "cover": "../covers/points_on_the_curve.jpg",
+   "short": "DANCE HALL DAYS",
+   "title": "DANCE HALL DAYS",
+   "artist": "WANG CHUNG"
+  },
+  {
+   "file": "../music/0866ff4b-Billy_Idol_-_White_Wedding_Part_1.mp3",
+   "cover": "../covers/billy_idol.jpg",
+   "short": "WHITE WEDDING",
+   "title": "WHITE WEDDING",
+   "artist": "BILLY IDOL"
+  },
+  {
+   "file": "../music/3f1f2d69-Keep_on_Loving_You.mp3",
+   "cover": "../covers/hi_infidelity.jpg",
+   "short": "KEEP ON LOVING YOU",
+   "title": "KEEP ON LOVING YOU",
+   "artist": "REO SPEEDWAGON"
+  },
+  {
+   "file": "../music/d225135a-Rod_Stewart_-_Young_Turks_Official_Video_HD_Remaster.mp3",
+   "cover": "../covers/tonight_im_yours.jpg",
+   "short": "YOUNG TURKS",
+   "title": "YOUNG TURKS",
+   "artist": "ROD STEWART"
+  },
+  {
+   "file": "../music/4d220edb-Baltimora_-_Tarzan_Boy.mp3",
+   "cover": "../covers/living_in_the_background.jpg",
+   "short": "TARZAN BOY",
+   "title": "TARZAN BOY",
+   "artist": "BALTIMORA"
+  }
+ ]
+}

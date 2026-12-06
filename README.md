@@ -52,3 +52,30 @@ so a 4 MB ROM loads in about half the time of an 8 MB one, at roughly half the s
 * Album art is 56x56 pixels in 4 shades, with error-diffusion dithering (`tools/cover.py`).
 
 The MP3s, cover art and built ROMs are not committed, because they are copyrighted.
+
+## Game Boy Advance version
+`gba/` is a separate player for the GBA, written in C, styled like a 2001 desktop media player:
+brushed-metal panels, a green LCD with a scrolling title, a playlist, a green-yellow-red spectrum
+analyzer, full-color 112x112 covers, and transport buttons that press in with the GBA's buttons.
+
+![GBA](screenshot_gba.png)
+
+| Button | Does |
+|---|---|
+| Up / Down | choose a song (the list scrolls) |
+| A | play the selected song |
+| B | stop / back from the visualizer |
+| Start | pause / resume |
+| Select | play mode |
+| L | restart the song (or previous song in the first 3 s) |
+| R | next song |
+| Left / Right | open the visualizer; there, skip 5 s (hold to keep skipping) |
+
+    ./build_gba.sh volumes/gba1.json       # -> Jukebox_GBA_Volume_1.gba (up to 32 MB)
+    ./build_gba.sh volumes/gba1.json 16    # -> Jukebox_GBA_Volume_1_16MB_fast.gba
+
+Needs gcc and `arm-none-eabi-gcc` as well. `volumes/gba1.json` and `gba2.json` hold up to 24 songs
+each (here: Game Boy volumes 1-2 and 3-5). Audio is 4-bit IMA ADPCM (`gba/adpcm_enc.c`) decoded
+to 8 bits with noise shaping, at the highest rate up to 32768 Hz that fits; a timer interrupt feeds
+the Direct Sound FIFO 16 samples at a time. ROMs aren't padded, so the size is just the data.
+`tools/gbafix.py` writes the header the GBA's boot check needs.

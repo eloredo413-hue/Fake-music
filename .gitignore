@@ -3,6 +3,7 @@ music/
 build/
 *.gb
 *.gbc
+*.gba
 covers/
 *.wav
 __pycache__/

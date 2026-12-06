@@ -1,0 +1,103 @@
+{
+ "header": "JUKEBOX VOL 1 OF 2",
+ "songs": [
+  {
+   "file": "../music/db1067a0-Dirty_Work.mp3",
+   "cover": "../covers/cant_buy_a_thrill.jpg",
+   "short": "DIRTY WORK",
+   "title": "DIRTY WORK",
+   "artist": "STEELY DAN"
+  },
+  {
+   "file": "../music/912a8939-Journey_-_Dont_Stop_Believin_Official_Audio.mp3",
+   "cover": "../covers/escape.jpg",
+   "short": "DONT STOP BELIEVIN",
+   "title": "DON'T STOP BELIEVIN'",
+   "artist": "JOURNEY"
+  },
+  {
+   "file": "../music/ad108dd9-Joy_Division_-_Shadowplay.mp3",
+   "cover": "../covers/unknown_pleasures.jpg",
+   "short": "SHADOWPLAY",
+   "title": "SHADOWPLAY",
+   "artist": "JOY DIVISION"
+  },
+  {
+   "file": "../music/9d2d6ed9-Layla.mp3",
+   "cover": "../covers/layla.jpg",
+   "short": "LAYLA",
+   "title": "LAYLA",
+   "artist": "DEREK AND THE DOMINOS"
+  },
+  {
+   "file": "../music/119d0bdd-Kenny_Loggins_-_Footloose_Audio.mp3",
+   "cover": "../covers/footloose.jpg",
+   "short": "FOOTLOOSE",
+   "title": "FOOTLOOSE",
+   "artist": "KENNY LOGGINS"
+  },
+  {
+   "file": "../music/b642c1ad-Michael_Jackson_-_Billie_Jean_Official_Video.mp3",
+   "cover": "../covers/thriller.jpg",
+   "short": "BILLIE JEAN",
+   "title": "BILLIE JEAN",
+   "artist": "MICHAEL JACKSON"
+  },
+  {
+   "file": "../music/5753fa26-The_Police_-_Dont_Stand_So_Close_To_Me_Official_Music_Video.mp3",
+   "cover": null,
+   "short": "DON'T STAND SO...",
+   "title": "DON'T STAND SO CLOSE TO ME",
+   "artist": "THE POLICE"
+  },
+  {
+   "file": "../music/65306f34-Stairway_to_Heaven_Remaster.mp3",
+   "cover": "../covers/led_zeppelin_iv.webp",
+   "short": "STAIRWAY TO HEAVEN",
+   "title": "STAIRWAY TO HEAVEN",
+   "artist": "LED ZEPPELIN"
+  },
+  {
+   "file": "../music/ed8450be-David_Bowie_-_Starman_HQ.mp3",
+   "cover": "../covers/ziggy_stardust.webp",
+   "short": "STARMAN",
+   "title": "STARMAN",
+   "artist": "DAVID BOWIE"
+  },
+  {
+   "file": "../music/5be3ce15-Aerosmith_-_Dream_On_Audio.mp3",
+   "cover": "../covers/aerosmith.webp",
+   "short": "DREAM ON",
+   "title": "DREAM ON",
+   "artist": "AEROSMITH"
+  },
+  {
+   "file": "../music/9b5031a4-Michael_Jackson_-_Dont_Stop_Til_You_Get_Enough_Official_Video_-_Upscaled.mp3",
+   "cover": "../covers/off_the_wall.webp",
+   "short": "DON'T STOP 'TIL...",
+   "title": "DON'T STOP 'TIL YOU GET ENOUGH",
+   "artist": "M. JACKSON"
+  },
+  {
+   "file": "../music/ff990898-Joy_Division_-_Love_Will_Tear_Us_Apart_OFFICIAL_MUSIC_VIDEO.mp3",
+   "cover": "../covers/love_will_tear_us_apart.webp",
+   "short": "LOVE WILL TEAR US",
+   "title": "LOVE WILL TEAR US APART",
+   "artist": "JOY DIVISION"
+  },
+  {
+   "file": "../music/c52c3bd2-Phil_Collins_-_In_The_Air_Tonight_Official_Music_Video_HD_Upgrade.mp3",
+   "cover": "../covers/face_value.webp",
+   "short": "IN THE AIR TONIGHT",
+   "title": "IN THE AIR TONIGHT",
+   "artist": "PHIL COLLINS"
+  },
+  {
+   "file": "../music/5ba64b8d-Lynyrd_Skynyrd_-_Free_Bird_Official_Audio.mp3",
+   "cover": "../covers/lynyrd_skynyrd.webp",
+   "short": "FREE BIRD",
+   "title": "FREE BIRD",
+   "artist": "LYNYRD SKYNYRD"
+  }
+ ]
+}
