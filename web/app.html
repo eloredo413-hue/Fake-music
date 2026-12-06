@@ -4,149 +4,178 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jukebox ROM Maker</title>
-<meta name="theme-color" content="#000080">
+<meta name="theme-color" content="#303F9F">
 <meta name="description" content="Turn MP3s and album covers into a jukebox ROM for Game Boy, Game Boy Color or Game Boy Advance.">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap">
 <style>
-/* Web 1.0: a 1997 personal home page. Grey 3D bevels, Times, blue underlined links,
-   <hr> rules, a tiled background, a table-like panel layout. No web fonts: works offline. */
-:root{color-scheme:light;--grey:#c0c0c0;--hi:#ffffff;--lo:#808080;--dk:#000000;--navy:#000080;--scr0:#9bbc0f;--scr1:#8bac0f;--scr2:#306230;--scr3:#0f380f}
+/* Early Material Design (2014): Roboto, an Indigo app bar with tabs and a Pink accent,
+   white paper cards on light grey with z-depth shadows, a round floating action button,
+   flat uppercase buttons and underlined text fields. */
+:root{color-scheme:light;--primary:#3F51B5;--primary-dark:#303F9F;--primary-light:#C5CAE9;--accent:#FF4081;--accent-dark:#F50057;--bg:#EEEEEE;--card:#FFFFFF;--text:rgba(0,0,0,.87);--text2:rgba(0,0,0,.54);--divider:rgba(0,0,0,.12);--z1:0 1px 3px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.24);--z2:0 3px 6px rgba(0,0,0,.16),0 3px 6px rgba(0,0,0,.23);--z3:0 10px 20px rgba(0,0,0,.19),0 6px 6px rgba(0,0,0,.23);--scr0:#9bbc0f;--scr1:#8bac0f;--scr2:#306230;--scr3:#0f380f}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:#008080 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='%23008080'/%3E%3Crect width='1' height='1' fill='%23006a6a'/%3E%3Crect x='4' y='4' width='1' height='1' fill='%23006a6a'/%3E%3C/svg%3E");color:#000;font:16px/1.4 "Times New Roman",Times,serif;overflow-x:clip}
-a{color:#0000ee}a:visited{color:#551a8b}
-.wrap{max-width:900px;margin:16px auto;background:var(--grey);border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--lo),inset 1px 1px #dfdfdf;padding:0 0 12px}
-.titlebar{background:linear-gradient(90deg,var(--navy),#1084d0);color:#fff;font:bold 14px Arial,Helvetica,sans-serif;padding:4px 6px;display:flex;justify-content:space-between;align-items:center}
-.titlebar span:last-child{display:flex;gap:2px}
-.titlebar b{display:inline-grid;place-items:center;width:16px;height:14px;background:var(--grey);color:#000;font:bold 10px Arial,sans-serif;border:1px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi)}
-.page{padding:10px 16px}
-h1{font:bold 36px/1.1 "Times New Roman",Times,serif;text-align:center;margin:8px 0 2px;color:var(--navy);text-shadow:2px 2px 0 #fff}
-.sub{text-align:center;font-style:italic;margin:0 0 6px}
-.blink{color:#c00000;font-weight:bold;animation:bl 1s steps(1) infinite}
-@keyframes bl{50%{visibility:hidden}}
-hr{border:0;border-top:1px solid var(--lo);border-bottom:1px solid var(--hi);margin:10px 0}
-p{margin:0 0 8px}
-.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start}
-.lede{margin:0 0 10px}
-.box{border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);padding:8px;background:var(--grey)}
-.cart{border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);padding:6px;background:#fff}
-.cart .cap{font:bold 13px Arial,sans-serif;margin:0 0 4px}
-.label{background:var(--scr0);color:var(--scr3);padding:10px;border:2px solid var(--scr3);min-height:220px;display:grid;grid-template-rows:auto 1fr auto;gap:8px}
-.label .vol{font:bold 18px "Courier New",Courier,monospace;word-break:break-word}
-.covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:4px;align-content:start}
+body{background:var(--bg);color:var(--text);font:400 14px/1.5 Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.appbar{background:var(--primary);color:#fff;box-shadow:var(--z2);position:sticky;top:0;z-index:5}
+.statusbar{height:4px;background:var(--primary-dark)}
+.toolbar{max-width:1080px;margin:0 auto;padding:0 16px;height:64px;display:flex;align-items:center;gap:16px}
+.toolbar svg{flex:none}
+.toolbar h1{font-size:20px;font-weight:400;margin:0;flex:1}
+.tabs{max-width:1080px;margin:0 auto;padding:0 8px;display:flex}
+.tabs button{flex:0 1 auto;background:none;border:0;color:rgba(255,255,255,.7);font:500 14px/1.3 Roboto,Arial,sans-serif;text-transform:uppercase;letter-spacing:.02em;height:56px;padding:0 24px;cursor:pointer;position:relative;overflow:hidden}
+.tabs button[aria-pressed=true]{color:#fff}
+.tabs button[aria-pressed=true]:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--accent)}
+.tabs button small{display:block;font-size:11px;font-weight:400;text-transform:none;opacity:.8}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 96px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.card{background:var(--card);border-radius:2px;box-shadow:var(--z1);padding:16px}
+.card h2{font-size:20px;font-weight:400;margin:0 0 4px}
+.card .sub{color:var(--text2);margin:0 0 16px}
+.media{padding:0;overflow:hidden}
+.media .stage{padding:20px;display:grid;place-items:center;background:#ECEFF1}
+.media .caption{padding:16px}
+.media .caption h2{margin:0 0 2px}
+/* Game Boy cartridge label */
+.label{width:100%;max-width:440px;background:var(--scr0);color:var(--scr3);padding:12px;border:3px solid var(--scr2);border-radius:4px;min-height:230px;display:grid;grid-template-rows:auto 1fr auto;gap:8px;box-shadow:var(--z1)}
+.label .vol{font:500 18px "Roboto Mono",ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;word-break:break-word}
+.covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:6px;align-content:start}
 .covers canvas{width:100%;aspect-ratio:1;image-rendering:pixelated;background:var(--scr1);border:1px solid var(--scr3);display:block}
 .covers .empty{aspect-ratio:1;border:1px dashed var(--scr2);opacity:.5}
-.meter{font:13px "Courier New",Courier,monospace}
-.bar{height:14px;background:#fff;border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);margin-top:4px}
-.bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--navy) 0 8px,transparent 8px 10px)}
-.bar.over i{background:repeating-linear-gradient(90deg,#c00000 0 8px,transparent 8px 10px)}
-.controls{display:grid;gap:10px;align-content:start}
-fieldset{border:2px groove #fff;padding:6px 8px 8px;margin:0}
-legend,.lab{font:bold 14px Arial,Helvetica,sans-serif}
-.lab{display:grid;gap:3px}
-.seg{display:flex;flex-wrap:wrap;gap:6px}
-.seg button{flex:1 1 160px}
-button{font:13px Arial,Helvetica,sans-serif;color:#000;min-height:32px;padding:4px 12px;background:var(--grey);border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--lo),inset 1px 1px #dfdfdf;border-radius:0;cursor:pointer}
-button:active,.seg button[aria-pressed=true]{border-color:var(--dk) var(--hi) var(--hi) var(--dk);box-shadow:inset 1px 1px var(--lo);background:#d4d4d4}
-.seg button[aria-pressed=true]{font-weight:bold}
-button:focus-visible,input:focus-visible,select:focus-visible,.drop:focus-visible,.art:focus-visible{outline:1px dotted #000;outline-offset:-5px}
-button:disabled{color:var(--lo);text-shadow:1px 1px #fff;cursor:default}
-.go{font-weight:bold;font-size:15px;min-height:36px;padding:6px 20px}
-input[type=text],select{font:15px "Times New Roman",Times,serif;width:100%;min-height:30px;padding:3px 5px;border-radius:0;background:#fff;color:#000;border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);box-shadow:inset 1px 1px var(--dk)}
-.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.drop{border:2px dashed #000;padding:14px;text-align:center;background:#ffffe1;cursor:pointer}
-.drop.hot{background:#ffff99}
-.drop strong{display:block;font-size:18px}
-.hint{font-size:14px}
-.warn{color:#c00000;font-weight:bold}
-.tracks{display:grid;gap:8px;margin:12px 0 0;padding:0;list-style:none}
-.track{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:10px;align-items:start;background:var(--grey);border:2px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);padding:8px}
-.art{position:relative;width:84px;height:84px;cursor:pointer;background:#fff;border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);display:grid;place-items:center}
+.meter{font-size:13px}
+/* Game Boy Advance: the player's screen inside a little console */
+.gba{display:none;width:100%;max-width:460px;background:linear-gradient(#5C4EB0,#4A3D9A);border-radius:22px 22px 56px 56px/22px 22px 40px 40px;padding:16px 64px 22px;box-shadow:var(--z2);position:relative}
+.gba:before,.gba:after{content:"";position:absolute;top:50%;width:30px;height:30px;margin-top:-6px;border-radius:50%;background:#3A2F7E;box-shadow:inset 0 2px 3px rgba(0,0,0,.35)}
+.gba:before{left:18px;border-radius:6px;background:linear-gradient(#3A2F7E,#3A2F7E) center/30px 10px no-repeat,linear-gradient(#3A2F7E,#3A2F7E) center/10px 30px no-repeat;box-shadow:none}
+.gba:after{right:16px}
+.gba .bezel{background:#2B2B33;border-radius:8px;padding:8px}
+.gba canvas{display:block;width:100%;aspect-ratio:3/2;image-rendering:pixelated;background:#000;cursor:pointer;outline:none}
+.gba canvas:focus-visible{box-shadow:0 0 0 2px var(--accent)}
+.gba .brand{color:rgba(255,255,255,.7);font:500 10px Roboto,Arial,sans-serif;letter-spacing:.2em;text-align:center;margin-top:8px}
+body.gba-on .gba{display:block}body.gba-on .label{display:none}
+.bar{height:4px;background:var(--primary-light);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--primary);transition:width .3s}
+.bar.over{background:#FFCDD2}.bar.over i{background:#F44336}
+.label .bar{background:var(--scr1)}.label .bar i{background:var(--scr3)}
+.controls{display:grid;gap:20px;align-content:start}
+.field{display:grid;gap:2px;font-size:12px;color:var(--text2)}
+.field:focus-within{color:var(--primary)}
+input[type=text],select{font:400 16px Roboto,Arial,sans-serif;color:var(--text);width:100%;height:36px;padding:4px 0;border:0;border-bottom:1px solid var(--divider);border-radius:0;background:transparent;outline:none}
+input[type=text]:focus,select:focus{border-bottom:2px solid var(--primary);padding-bottom:3px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.drop{border:2px dashed var(--divider);border-radius:2px;padding:24px 16px;text-align:center;cursor:pointer;color:var(--text2);transition:background .2s,border-color .2s}
+.drop:hover,.drop.hot{border-color:var(--primary);background:#E8EAF6}
+.drop strong{display:block;font-size:16px;font-weight:500;color:var(--text)}
+.drop svg{fill:var(--primary);margin-bottom:4px}
+.hint{color:var(--text2);font-size:13px}
+.warn{color:#D32F2F}
+.actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+button{font-family:Roboto,Arial,sans-serif;cursor:pointer}
+.btn{position:relative;overflow:hidden;font:500 14px Roboto,Arial,sans-serif;text-transform:uppercase;letter-spacing:.02em;min-width:88px;height:36px;padding:0 16px;border:0;border-radius:2px;background:transparent;color:var(--primary)}
+.btn:hover{background:rgba(153,153,153,.2)}
+.raised{background:var(--accent);color:#fff;box-shadow:var(--z1);transition:box-shadow .2s}
+.raised:hover{background:var(--accent-dark)}
+.raised:active{box-shadow:var(--z2)}
+.raised:disabled{background:rgba(0,0,0,.12);color:rgba(0,0,0,.26);box-shadow:none;cursor:default}
+button:focus-visible,.drop:focus-visible,.art:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ripple{position:absolute;border-radius:50%;background:currentColor;opacity:.25;transform:scale(0);animation:rip .5s ease-out forwards;pointer-events:none}
+@keyframes rip{to{transform:scale(2.5);opacity:0}}
+.tracks{display:grid;gap:8px;margin:24px 0 0;padding:0;list-style:none}
+.tracks:not(:empty):before{content:"Songs";display:block;color:var(--text2);font-size:14px;font-weight:500;padding:0 0 4px 2px}
+.track{display:grid;grid-template-columns:80px minmax(0,1fr) auto;gap:16px;align-items:start;background:var(--card);box-shadow:var(--z1);border-radius:2px;padding:12px 8px 12px 12px}
+.art{position:relative;width:80px;height:80px;cursor:pointer;background:#ECEFF1;border-radius:2px;overflow:hidden;display:grid;place-items:center}
 .art canvas{width:80px;height:80px;image-rendering:pixelated;display:block}
-.art small{position:absolute;inset:auto 0 0 0;background:#ffffe1;color:#000;border-top:1px solid #000;font:11px Arial,sans-serif;text-align:center;padding:1px;opacity:0}
+.art small{position:absolute;inset:auto 0 0 0;background:rgba(0,0,0,.6);color:#fff;font-size:11px;text-align:center;padding:2px;opacity:0;transition:opacity .2s}
 .art:hover small,.art:focus-visible small{opacity:1}
-.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.fields label{font:12px Arial,Helvetica,sans-serif;display:grid;gap:2px}
-.meta{font-size:14px;margin-top:4px}
-.tools{display:flex;flex-direction:column;gap:4px}
-.tools button{min-height:26px;padding:2px 10px}
-.status{margin-top:12px;background:#000;color:#c0c0c0;border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);padding:8px 10px;font:14px "Courier New",Courier,monospace;display:none}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.fields label{font-size:12px;color:var(--text2);display:grid;gap:0}
+.fields label:focus-within{color:var(--primary)}
+.meta{font-size:13px;color:var(--text2);margin-top:6px}
+.meta b{color:var(--text);font-weight:500}
+.tools{display:flex;flex-direction:column}
+.icon{position:relative;overflow:hidden;width:36px;height:36px;border:0;border-radius:50%;background:none;display:grid;place-items:center;color:var(--text2);padding:0}
+.icon:hover{background:rgba(0,0,0,.08)}
+.icon svg,.fab svg{fill:currentColor}
+.status{margin-top:24px;display:none}
 .status.on{display:block}
-#stepText{color:#fff}
-.status ol{margin:8px 0 0;padding-left:28px;max-height:170px;overflow:auto}
-.result{display:none;margin-top:10px;align-items:center;gap:12px;flex-wrap:wrap}
+#stepText{font-size:16px}
+.status .bar{margin:8px 0}
+.status ol{margin:8px 0 0;padding-left:24px;max-height:170px;overflow:auto;color:var(--text2);font-size:13px}
+.result{display:none;margin-top:12px;align-items:center;gap:16px;flex-wrap:wrap;border-top:1px solid var(--divider);padding-top:12px}
 .result.on{display:flex}
-.result #resultText{color:#00ff00}
-.note{font-size:14px;margin-top:10px}
-.install{display:none;background:#ffffe1;border:1px solid #000;padding:6px 8px;margin:8px 0;align-items:center;gap:10px;flex-wrap:wrap}
+.note{color:var(--text2);font-size:13px;margin:24px 0 0;max-width:80ch}
+.fab{position:fixed;right:24px;bottom:24px;width:56px;height:56px;border-radius:50%;border:0;background:var(--accent);color:#fff;box-shadow:var(--z2);display:grid;place-items:center;overflow:hidden;z-index:6;transition:box-shadow .2s,background .2s}
+.fab:hover{background:var(--accent-dark);box-shadow:var(--z3)}
+.install{display:none;position:fixed;left:50%;bottom:0;transform:translateX(-50%);background:#323232;color:#fff;border-radius:2px 2px 0 0;padding:6px 8px 6px 24px;min-width:288px;max-width:568px;align-items:center;gap:24px;z-index:7;box-shadow:var(--z2)}
 .install.on{display:flex}
-.foot{text-align:center;font:12px Arial,Helvetica,sans-serif}
-.badges{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:8px 0}
-.badges span{display:inline-block;width:88px;height:31px;border:1px solid #000;font:bold 9px/1.1 Verdana,Arial,sans-serif;padding:3px;text-align:center;align-content:center}
-@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.fields{grid-template-columns:minmax(0,1fr)}.wrap{margin:0}}
-@media(max-width:520px){.track{grid-template-columns:72px minmax(0,1fr)}.art{width:72px;height:72px}.art canvas{width:68px;height:68px}.tools{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}.row2{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){.blink{animation:none}}
+.install .btn{color:#FF80AB}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}.fields{grid-template-columns:minmax(0,1fr)}.gba{padding:12px 48px 18px}.gba:before{left:10px}.gba:after{right:8px}}
+@media(max-width:520px){.appbar{position:static}.tabs button{padding:0 12px}.track{grid-template-columns:64px minmax(0,1fr)}.art,.art canvas{width:64px;height:64px}.tools{grid-column:1/-1;flex-direction:row;justify-content:flex-end}.row2{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.ripple{display:none}.bar i{transition:none}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="titlebar"><span>Jukebox ROM Maker</span><span aria-hidden="true"><b>_</b><b>&#9633;</b><b>x</b></span></div>
-  <div class="page">
-  <h1>~*~ Jukebox ROM Maker ~*~</h1>
-  <p class="sub">Make your own Game Boy music cartridge! <span class="blink">NEW!</span></p>
-  <div class="install" id="install"><span>&#128190; Install the ROM maker as an app on this computer?</span><button type="button" id="installBtn">Install</button></div>
-  <hr>
+<header class="appbar">
+  <div class="statusbar"></div>
+  <div class="toolbar">
+    <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true" fill="#fff"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
+    <h1>Jukebox ROM Maker</h1>
+  </div>
+  <nav class="tabs" id="target" aria-label="Console">
+    <button type="button" data-t="gb" aria-pressed="true">Game Boy / Color<small>.gbc &middot; up to 7 songs</small></button>
+    <button type="button" data-t="gba" aria-pressed="false">Game Boy Advance<small>.gba &middot; up to 24 songs</small></button>
+  </nav>
+</header>
+<main class="wrap">
   <div class="top">
-    <div>
-      <p class="lede">Drop in MP3s and album covers, and this turns them into a jukebox ROM for a <b>Game Boy</b>, <b>Game Boy Color</b> or <b>Game Boy Advance</b>. Everything runs on your computer; your music is never uploaded.</p>
-      <div class="cart" aria-label="Your cartridge">
-        <p class="cap">Your cartridge:</p>
+    <section class="card media" aria-label="Preview">
+      <div class="stage">
         <div class="label">
           <div class="vol" id="labVol">JUKEBOX VOLUME 6</div>
           <div class="covers" id="labCovers"></div>
           <div class="meter"><span id="meterText">No songs yet</span><div class="bar" id="meterBar"><i></i></div></div>
         </div>
-      </div>
-    </div>
-    <div class="controls">
-      <fieldset class="box">
-        <legend>Console</legend>
-        <div class="seg" id="target">
-          <button type="button" data-t="gb" aria-pressed="true">Game Boy / Color (.gbc)</button>
-          <button type="button" data-t="gba" aria-pressed="false">Game Boy Advance (.gba)</button>
+        <div class="gba">
+          <div class="bezel"><canvas id="gbaScreen" width="240" height="160" tabindex="0" aria-label="Game Boy Advance preview. Click a song or use the arrow keys to preview it."></canvas></div>
+          <div class="brand">JUKEBOX ADVANCE</div>
         </div>
-      </fieldset>
+      </div>
+      <div class="caption">
+        <h2 id="pvTitle">Your cartridge</h2>
+        <div class="hint" id="pvHint">Drop in MP3s and album covers to make a jukebox ROM. Everything runs on your device; your music is never uploaded.</div>
+      </div>
+    </section>
+    <section class="card controls" aria-label="Settings">
       <div class="row2">
-        <label class="lab">Volume name<input type="text" id="volName" value="JUKEBOX VOLUME 6" maxlength="20"></label>
-        <label class="lab">ROM size<select id="romSize"></select></label>
+        <label class="field">Volume name<input type="text" id="volName" value="JUKEBOX VOLUME 6" maxlength="20"></label>
+        <label class="field">ROM size<select id="romSize"></select></label>
       </div>
       <div class="drop" id="drop" tabindex="0" role="button" aria-label="Add MP3 files">
+        <svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
         <strong>Drop MP3s here</strong>
         <span class="hint">or click to choose. Titles, artists and album art are read from the files. Drop an image on a song to change its cover.</span>
       </div>
       <input type="file" id="pickAudio" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" multiple hidden>
       <input type="file" id="pickImage" accept="image/*" hidden>
-      <div><button class="go" id="build" disabled>Build ROM</button> <span class="hint" id="buildHint">Add at least one song.</span></div>
-    </div>
+      <div class="actions"><button class="btn raised" id="build" disabled>Build ROM</button><span class="hint" id="buildHint">Add at least one song.</span></div>
+    </section>
   </div>
 
   <ol class="tracks" id="tracks"></ol>
 
-  <div class="status" id="status" aria-live="polite">
+  <section class="card status" id="status" aria-live="polite">
     <div id="stepText">Working</div>
     <div class="bar"><i id="progBar"></i></div>
     <ol id="log"></ol>
-    <div class="result" id="result"><button class="go" id="save">Save ROM</button><span id="resultText"></span></div>
-  </div>
+    <div class="result" id="result"><button class="btn raised" id="save">Save ROM</button><span id="resultText"></span></div>
+  </section>
 
   <p class="note">Game Boy ROMs hold up to 7 songs and also run on an original Game Boy (in grey). GBA ROMs hold up to 24 songs. Bigger ROMs sound better but take longer to flash onto a cartridge that erases and rewrites. Text is shown in capitals; letters the Game Boy font doesn't have are dropped. Inside Claude the ROM is saved in a .zip; unzip it before copying it to your cart.</p>
-  <hr>
-  <div class="badges" aria-hidden="true"><span style="background:#000;color:#0f0">MADE WITH<br>NOTEPAD</span><span style="background:#ffd;color:#008">BEST VIEWED<br>800 x 600</span><span style="background:#008;color:#ff0">GAME BOY<br>POWERED</span></div>
-  <p class="foot">&copy; Jukebox ROM Maker &middot; Works offline once installed</p>
-  </div>
-</div>
+</main>
+<button class="fab" id="fab" type="button" aria-label="Add songs" title="Add songs"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
+<div class="install" id="install" role="status"><span>Install Jukebox ROM Maker as an app?</span><button type="button" class="btn" id="installBtn">Install</button></div>
 
 <script>
 {
@@ -716,6 +745,74 @@ function zipOne(name, data) {
 }
 
 /* ---------------- UI ---------------- */
+const svg = d => `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const ICONS = { up: svg("M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"), down: svg("M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z"), del: svg("M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z") };
+
+/* GBA preview: the player's main screen (gba/main.c draw_skin and friends), drawn in 15-bit colour */
+let pvSel = 0;
+const C = { LIGHT: [26, 27, 29], MID: [18, 19, 22], DARK: [4, 4, 6], LCD: [0, 1, 1], GREEN: [0, 29, 5], GDIM: [0, 13, 4], WHITE: [31, 31, 31], SEL: [2, 5, 21], BLACK: [0, 0, 0] };
+const GICONS = [["...#...#.", "..##..##.", ".###.###.", "..##..##.", "...#...#."], ["...#.....", "...##....", "...###...", "...##....", "...#....."],
+  ["..##.##..", "..##.##..", "..##.##..", "..##.##..", "..##.##.."], ["..#####..", "..#####..", "..#####..", "..#####..", "..#####.."], [".#...#...", ".##..##..", ".###.###.", ".##..##..", ".#...#..."]];
+function drawGBA() {
+  const cv = $("gbaScreen"), g = cv.getContext("2d"), im = g.createImageData(240, 160), D = im.data;
+  const put = (x, y, c) => { if (x < 0 || y < 0 || x >= 240 || y >= 160) return; const i = (y * 240 + x) * 4; D[i] = c[0] * 255 / 31; D[i + 1] = c[1] * 255 / 31; D[i + 2] = c[2] * 255 / 31; D[i + 3] = 255; };
+  const fill = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) put(x + i, y + j, c); };
+  const mix = (a, b, t) => a.map((v, k) => v + Math.trunc((b[k] - v) * t / 256));
+  const bevel = (x, y, w, h, raised) => { const tl = raised ? C.LIGHT : C.DARK, br = raised ? C.DARK : C.LIGHT; fill(x, y, w, 1, tl); fill(x, y, 1, h, tl); fill(x, y + h - 1, w, 1, br); fill(x + w - 1, y, 1, h, br); };
+  const panel = (x, y, w, h, c) => { bevel(x, y, w, h, 0); fill(x + 1, y + 1, w - 2, h - 2, c); };
+  const text = (x, y, str, max, c, sc = 1) => { [...String(str).slice(0, max)].forEach((ch, n) => (FONT[ch] || FONT[" "]).split("|").forEach((row, r) => [...row].forEach((v, k) => { if (v === "#") fill(x + n * 6 * sc + k * sc, y + r * sc, sc, sc, c); }))); };
+  const mmss = secs => { const m = Math.min(99, Math.floor(secs / 60)), q = Math.floor(secs % 60); return String(m).padStart(2, "0") + ":" + String(q).padStart(2, "0"); };
+  const list = tracks.filter(t => !t.error).slice(0, 24), n = list.length;
+  pvSel = clamp(pvSel, 0, Math.max(0, n - 1));
+  const t = list[pvSel];
+  for (let y = 0; y < 160; y++) fill(0, y, 240, 1, mix([20, 21, 24], [12, 13, 16], y * 256 / 160));
+  for (let y = 0; y < 12; y++) fill(0, y, 240, 1, mix([4, 10, 25], [12, 20, 31], y < 6 ? y * 40 : (11 - y) * 40));
+  const header = cleanText($("volName").value) || "JUKEBOX";
+  text(4, 3, ("JUKEBOX ADVANCE - " + header.replace(/^JUKEBOX /, "").slice(0, 15)), 34, C.WHITE);
+  for (let k = 0; k < 3; k++) { const x = 211 + k * 9; fill(x + 1, 3, 6, 6, C.MID); bevel(x, 2, 8, 8, 1); }
+  fill(213, 7, 3, 1, C.DARK); bevel(222, 4, 5, 4, 0);
+  for (let i = 0; i < 4; i++) { put(231 + i, 4 + i, C.DARK); put(234 - i, 4 + i, C.DARK); }
+  // LCD
+  panel(3, 14, 118, 40, C.LCD);
+  for (let r = 1; r <= 5; r++) for (let c = 1; c <= 5; c++) put(7 + c, 18 + r, C.GREEN);      // stopped
+  text(18, 17, "00:00", 5, C.GREEN, 2);
+  text(86, 17, t && t.duration ? mmss(t.duration) : "--:--", 5, C.GDIM);
+  const durs = tracks.filter(x => x.duration).map(x => x.duration), r = durs.length ? gbaChooseRate(durs, +$("romSize").value << 20) : 0;
+  text(86, 26, r ? Math.round(16777216 / r / 1000) + "KHZ" : "--KHZ", 6, C.GDIM);
+  const mq = t ? (t.title || "UNTITLED") + (t.artist ? " - " + t.artist : "") : "DROP SONGS IN";
+  text(6, 35, mq, 18, C.GREEN);
+  text(6, 44, n ? String(pvSel + 1).padStart(2, "0") + "/" + String(n).padStart(2, "0") : "00/00", 5, C.GDIM);
+  text(118 - 8 * 6, 44, "LOOP ALL", 8, C.GDIM);
+  // playlist
+  panel(3, 56, 118, 72, C.BLACK);
+  const top = clamp(pvSel - 3, 0, Math.max(0, n - 7));
+  for (let i = top; i < Math.min(n, top + 7); i++) {
+    const y = 57 + (i - top) * 10;
+    if (i === pvSel) fill(4, y, 113, 10, C.SEL);
+    text(7, y + 2, list[i].short || fit(list[i].title, 18), 18, C.GREEN);
+  }
+  if (n > 7) { const h = Math.floor(70 * 7 / n), y = 57 + Math.floor((70 - h) * top / (n - 7)); fill(118, y, 2, h, C.GDIM); }
+  // cover frame, seek bar, buttons, hints
+  panel(125, 13, 114, 114, C.BLACK);
+  panel(4, 130, 232, 5, C.DARK);
+  fill(5, 129, 8, 5, C.MID); bevel(4, 128, 10, 7, 1); fill(7, 131, 4, 1, C.LIGHT);
+  const bx = [4, 30, 56, 96, 122], bw = [23, 23, 37, 23, 23], bl = ["L", "A", "START", "B", "R"];
+  for (let k = 0; k < 5; k++) {
+    fill(bx[k] + 1, 140, bw[k] - 2, 16, C.MID); bevel(bx[k], 139, bw[k], 18, 1);
+    const ix = bx[k] + ((bw[k] - 9) >> 1);
+    GICONS[k].forEach((row, rr) => [...row].forEach((v, c) => { if (v === "#") put(ix + c, 142 + rr, C.WHITE); }));
+    text(bx[k] + ((bw[k] - bl[k].length * 6) >> 1) + 1, 148, bl[k], 5, C.LIGHT);
+  }
+  text(158, 141, "<> VISUALS", 10, C.LIGHT); text(158, 150, "SEL MODE", 10, C.LIGHT);
+  g.putImageData(im, 0, 0);
+  if (t && t.preview && t.preview.width === 112) g.drawImage(t.preview, 126, 14);
+  else { g.fillStyle = "#0a0c10"; for (let y = 14; y < 126; y += 10) g.fillRect(126, y, 112, 1); }
+}
+function previewText() {
+  const gba = target === "gba";
+  $("pvTitle").textContent = gba ? "Game Boy Advance preview" : "Your cartridge";
+  $("pvHint").textContent = gba ? "This is how the player looks on the GBA. Click a song on the screen (or use the arrow keys) to see its cover." : "Drop in MP3s and album covers to make a jukebox ROM. Everything runs on your device; your music is never uploaded.";
+}
 function drawIdx(canvas, idx, size, pal) {
   canvas.width = canvas.height = size; const g = canvas.getContext("2d"), im = g.createImageData(size, size);
   for (let i = 0; i < size * size; i++) { const c = pal(i, idx[i]); im.data.set([c[0], c[1], c[2], 255], i * 4); }
@@ -759,6 +856,7 @@ function refresh() {
   const covers = $("labCovers"); covers.innerHTML = "";
   for (const t of tracks) { const c = document.createElement("canvas"); if (t.preview) { c.width = t.preview.width; c.height = t.preview.height; c.getContext("2d").drawImage(t.preview, 0, 0); } covers.appendChild(c); }
   for (let i = tracks.length; i < MAXSONGS[target] && i < 7; i++) { const e = document.createElement("div"); e.className = "empty"; covers.appendChild(e); }
+  if (target === "gba") drawGBA();
   const ok = estimate(), max = MAXSONGS[target], loading = tracks.some(t => !t.duration && !t.error);
   const too = tracks.length > max;
   $("build").disabled = !tracks.length || !ok || too || loading;
@@ -773,7 +871,7 @@ function trackCard(t) {
     <label>Title<input type="text" data-k="title" maxlength="39"></label>
     <label>Artist<input type="text" data-k="artist" maxlength="39"></label></div>
     <div class="meta"></div></div>
-  <div class="tools"><button type="button" data-a="up" aria-label="Move up">Up</button><button type="button" data-a="down" aria-label="Move down">Down</button><button type="button" data-a="del">Remove</button></div>`;
+  <div class="tools"><button type="button" class="icon" data-a="up" aria-label="Move up" title="Move up">${ICONS.up}</button><button type="button" class="icon" data-a="down" aria-label="Move down" title="Move down">${ICONS.down}</button><button type="button" class="icon" data-a="del" aria-label="Remove" title="Remove">${ICONS.del}</button></div>`;
   li.querySelectorAll("input").forEach(inp => {
     inp.value = t[inp.dataset.k];
     inp.addEventListener("input", () => { const v = cleanText(inp.value); t[inp.dataset.k] = v; if (inp.dataset.k === "artist" && !t.img) paint(t); refresh(); });
@@ -785,7 +883,7 @@ function trackCard(t) {
   li.addEventListener("dragover", e => { e.preventDefault(); });
   li.addEventListener("drop", async e => { const f = [...e.dataTransfer.files].find(f => f.type.startsWith("image/")); if (f) { e.preventDefault(); e.stopPropagation(); await setCover(t, f); } });
   li.querySelector(".tools").addEventListener("click", e => {
-    const a = e.target.dataset.a; if (!a) return;
+    const bt = e.target.closest("[data-a]"); if (!bt) return; const a = bt.dataset.a;
     const i = tracks.indexOf(t);
     if (a === "del") tracks.splice(i, 1);
     else if (a === "up" && i > 0) [tracks[i - 1], tracks[i]] = [tracks[i], tracks[i - 1]];
@@ -843,6 +941,7 @@ $("target").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   target = b.dataset.t;
   $("target").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  document.body.classList.toggle("gba-on", target === "gba"); previewText();
   sizeOptions(); renderList(); refresh();
 });
 $("romSize").addEventListener("change", refresh);
@@ -887,6 +986,22 @@ $("save").addEventListener("click", async () => {
   }
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([built.rom])); a.download = built.name;
   document.body.appendChild(a); a.click(); a.remove();
+});
+$("fab").addEventListener("click", () => $("pickAudio").click());
+const scr = $("gbaScreen");
+scr.addEventListener("click", e => {
+  const r = scr.getBoundingClientRect(), x = (e.clientX - r.left) * 240 / r.width, y = (e.clientY - r.top) * 160 / r.height;
+  const n = tracks.filter(t => !t.error).length, top = clamp(pvSel - 3, 0, Math.max(0, n - 7));
+  if (x < 121 && y >= 57 && y < 127) { const i = top + Math.floor((y - 57) / 10); if (i < n) { pvSel = i; drawGBA(); } }
+});
+scr.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); pvSel += e.key === "ArrowDown" ? 1 : -1; drawGBA(); }
+});
+document.addEventListener("pointerdown", e => {           // Material ink ripple
+  const b = e.target.closest(".btn,.icon,.fab,.tabs button"); if (!b || b.disabled) return;
+  const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height), s = document.createElement("span");
+  s.className = "ripple"; s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+  b.appendChild(s); setTimeout(() => s.remove(), 600);
 });
 sizeOptions(); refresh();
 
