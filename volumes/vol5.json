@@ -1,0 +1,34 @@
+{
+ "header": "JUKEBOX VOLUME 5",
+ "rom_mb": 8,
+ "songs": [
+  {
+   "file": "../music/0866ff4b-Billy_Idol_-_White_Wedding_Part_1.mp3",
+   "cover": "../covers/billy_idol.jpg",
+   "short": "WHITE WEDDING",
+   "title": "WHITE WEDDING",
+   "artist": "BILLY IDOL"
+  },
+  {
+   "file": "../music/3f1f2d69-Keep_on_Loving_You.mp3",
+   "cover": "../covers/hi_infidelity.jpg",
+   "short": "KEEP ON LOVING YOU",
+   "title": "KEEP ON LOVING YOU",
+   "artist": "REO SPEEDWAGON"
+  },
+  {
+   "file": "../music/d225135a-Rod_Stewart_-_Young_Turks_Official_Video_HD_Remaster.mp3",
+   "cover": "../covers/tonight_im_yours.jpg",
+   "short": "YOUNG TURKS",
+   "title": "YOUNG TURKS",
+   "artist": "ROD STEWART"
+  },
+  {
+   "file": "../music/4d220edb-Baltimora_-_Tarzan_Boy.mp3",
+   "cover": "../covers/living_in_the_background.jpg",
+   "short": "TARZAN BOY",
+   "title": "TARZAN BOY",
+   "artist": "BALTIMORA"
+  }
+ ]
+}

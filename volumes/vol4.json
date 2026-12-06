@@ -1,0 +1,34 @@
+{
+ "header": "JUKEBOX VOLUME 4",
+ "rom_mb": 8,
+ "songs": [
+  {
+   "file": "../music/1f226f0d-Cars_Remastered_2009.mp3",
+   "cover": "../covers/pleasure_principle.jpg",
+   "short": "CARS",
+   "title": "CARS",
+   "artist": "GARY NUMAN"
+  },
+  {
+   "file": "../music/b63cbb99-Pale_Shelter.mp3",
+   "cover": "../covers/the_hurting.jpg",
+   "short": "PALE SHELTER",
+   "title": "PALE SHELTER",
+   "artist": "TEARS FOR FEARS"
+  },
+  {
+   "file": "../music/f7a7508b-She_Sells_Sanctuary_Remastered.mp3",
+   "cover": "../covers/love_the_cult.jpg",
+   "short": "SHE SELLS SANCTUA.",
+   "title": "SHE SELLS SANCTUARY",
+   "artist": "THE CULT"
+  },
+  {
+   "file": "../music/f972c439-Wang_Chung_-_Dance_Hall_Days.mp3",
+   "cover": "../covers/points_on_the_curve.jpg",
+   "short": "DANCE HALL DAYS",
+   "title": "DANCE HALL DAYS",
+   "artist": "WANG CHUNG"
+  }
+ ]
+}
