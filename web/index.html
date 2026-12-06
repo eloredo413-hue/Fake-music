@@ -1057,8 +1057,16 @@ $("save").addEventListener("click", async () => {
     catch (e) { $("resultText").textContent = e && e.code === "declined" ? "Save cancelled." : "Couldn't save here. Open this page in a browser to download."; }
     return;
   }
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([built.rom])); a.download = built.name;
-  document.body.appendChild(a); a.click(); a.remove();
+  // a typed binary file, so phones keep the .gbc/.gba name instead of treating it as text
+  const file = new File([built.rom], built.name, { type: "application/octet-stream" });
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (ios && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); $("resultText").textContent = "Choose “Save to Files” to keep the ROM."; return; }
+    catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  const url = URL.createObjectURL(file), a = document.createElement("a"); a.href = url; a.download = built.name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  $("resultText").textContent = `${built.name} saved to your Downloads.`;
 });
 $("fab").addEventListener("click", () => $("pickAudio").click());
 function moveInk(animate) {
