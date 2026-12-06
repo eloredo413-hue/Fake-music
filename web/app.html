@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jukebox ROM Maker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* VOICE everyday tool, a little playful
+   IDEA a cartridge workbench: the grey Game Boy shell, its green screen, the plum A/B buttons
+   PICTURE the cartridge itself: label = your songs, filling as you add them; it becomes the download
+   COLOUR shell grey ground, screen green for live output, plum accent for the one action
+   TYPE Silkscreen for labels on the cartridge, IBM Plex Sans for everything you read
+   LAYOUT cartridge + settings across the top, track list below; stacked on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#d9d8d2,#1d1e22);--shell:light-dark(#c6c5bd,#2a2b31);--panel:light-dark(#efeee9,#24252b);--ink:light-dark(#1d1d22,#ecebe6);--dim:light-dark(#5d5d66,#a3a3ad);--line:light-dark(#b0afa7,#3c3d45);--scr0:#9bbc0f;--scr1:#8bac0f;--scr2:#306230;--scr3:#0f380f;--plum:#9c2c64;--plum2:#7d1f4f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.px{font-family:Silkscreen,monospace;font-weight:400;letter-spacing:0}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 6px}
+h2{font-size:20px;margin:0 0 12px}
+p{margin:0 0 10px}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,3vw,40px);align-items:start}
+.lede{color:var(--dim);max-width:60ch}
+.cart{background:var(--shell);border-radius:10px 10px 10px 34px;padding:18px 18px 22px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.12),inset 0 2px 0 rgba(255,255,255,.35);position:relative}
+.cart:before{content:"";position:absolute;left:24px;right:24px;top:8px;height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.15) 0 8px,transparent 8px 12px)}
+.label{margin-top:16px;background:var(--scr0);color:var(--scr3);border-radius:6px;padding:14px;border:3px solid var(--scr2);min-height:250px;display:grid;grid-template-rows:auto 1fr auto;gap:10px}
+.label .vol{font-family:Silkscreen,monospace;font-size:22px;line-height:1.1;word-break:break-word}
+.covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;align-content:start}
+.covers canvas{width:100%;aspect-ratio:1;image-rendering:pixelated;background:var(--scr1);border:2px solid var(--scr2);display:block}
+.covers .empty{aspect-ratio:1;border:2px dashed var(--scr2);opacity:.45}
+.meter{font-family:Silkscreen,monospace;font-size:13px}
+.bar{height:10px;background:var(--scr1);border:2px solid var(--scr2);margin-top:4px}
+.bar i{display:block;height:100%;background:var(--scr3);width:0;transition:width .3s}
+.bar.over i{background:#a01818}
+.controls{display:grid;gap:14px;align-content:start}
+fieldset{border:0;padding:0;margin:0}
+legend,.lab{font-size:14px;font-weight:600;margin-bottom:6px;color:var(--ink)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 140px}
+button,.btn{font:600 15px/1.2 "IBM Plex Sans",sans-serif;min-height:44px;padding:10px 14px;border-radius:8px;border:2px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--dim)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--plum);outline-offset:2px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.go{background:var(--plum);border-color:var(--plum2);color:#fff;font-size:17px;border-radius:999px;padding:12px 26px;box-shadow:0 4px 0 var(--plum2)}
+.go:active{transform:translateY(3px);box-shadow:0 1px 0 var(--plum2)}
+.go:disabled{opacity:.45;cursor:not-allowed}
+input[type=text],select{font:16px "IBM Plex Sans",sans-serif;width:100%;min-height:44px;padding:8px 10px;border-radius:8px;border:2px solid var(--line);background:var(--panel);color:var(--ink)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.drop{border:3px dashed var(--line);border-radius:14px;padding:22px;text-align:center;background:var(--panel);cursor:pointer}
+.drop.hot{border-color:var(--plum);background:color-mix(in srgb,var(--plum) 10%,var(--panel))}
+.drop strong{display:block;font-size:18px}
+.hint{color:var(--dim);font-size:14px}
+.tracks{display:grid;gap:10px;margin-top:16px;padding:0;list-style:none}
+.track{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:14px;align-items:start;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:12px}
+.art{position:relative;width:88px;height:88px;border-radius:6px;overflow:hidden;cursor:pointer;background:var(--shell);display:grid;place-items:center;font-size:12px;color:var(--dim);text-align:center}
+.art canvas{width:88px;height:88px;image-rendering:pixelated;display:block}
+.art small{position:absolute;inset:auto 0 0 0;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:2px;opacity:0;transition:opacity .15s}
+.art:hover small,.art:focus-visible small{opacity:1}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fields label{font-size:13px;color:var(--dim);display:grid;gap:2px}
+.fields input{min-height:40px;font-size:16px;padding:6px 8px}
+.meta{font-size:13px;color:var(--dim);margin-top:6px}
+.meta b{color:var(--ink);font-weight:600}
+.warn{color:#b3261e}
+.tools{display:flex;flex-direction:column;gap:6px}
+.tools button{min-height:36px;padding:4px 10px;font-size:14px}
+.status{margin-top:18px;background:var(--scr3);color:var(--scr0);border-radius:12px;padding:16px 18px;font-family:Silkscreen,monospace;font-size:14px;display:none}
+.status.on{display:block}
+.status .bar{background:var(--scr2);border-color:var(--scr2)}
+.status .bar i{background:var(--scr0)}
+.status ol{margin:10px 0 0;padding-left:20px;max-height:170px;overflow:auto;font-family:"IBM Plex Sans",sans-serif;font-size:14px}
+.result{display:none;margin-top:14px;align-items:center;gap:14px;flex-wrap:wrap}
+.result.on{display:flex}
+.result .go{background:var(--scr0);color:var(--scr3);border-color:var(--scr1);box-shadow:0 4px 0 var(--scr2)}
+.note{font-size:14px;color:var(--dim);margin-top:24px;max-width:75ch}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}.fields{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.track{grid-template-columns:72px minmax(0,1fr)}.art,.art canvas{width:72px;height:72px}.tools{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}.row2{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Jukebox ROM maker</h1>
+      <p class="lede">Drop in MP3s and album covers, and this turns them into a jukebox ROM for a Game Boy, Game Boy Color or Game Boy Advance. Everything runs in your browser; your music is never uploaded.</p>
+      <div class="cart" aria-label="Your cartridge">
+        <div class="label">
+          <div class="vol" id="labVol">JUKEBOX VOLUME 6</div>
+          <div class="covers" id="labCovers"></div>
+          <div class="meter"><span id="meterText">No songs yet</span><div class="bar" id="meterBar"><i></i></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="controls">
+      <fieldset>
+        <legend>Console</legend>
+        <div class="seg" id="target">
+          <button type="button" data-t="gb" aria-pressed="true">Game Boy / Color (.gbc)</button>
+          <button type="button" data-t="gba" aria-pressed="false">Game Boy Advance (.gba)</button>
+        </div>
+      </fieldset>
+      <div class="row2">
+        <label class="lab">Volume name<input type="text" id="volName" value="JUKEBOX VOLUME 6" maxlength="20"></label>
+        <label class="lab">ROM size<select id="romSize"></select></label>
+      </div>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Add MP3 files">
+        <strong>Drop MP3s here</strong>
+        <span class="hint">or click to choose. Titles, artists and album art are read from the files. Drop an image on a song to change its cover.</span>
+      </div>
+      <input type="file" id="pickAudio" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" multiple hidden>
+      <input type="file" id="pickImage" accept="image/*" hidden>
+      <div><button class="go" id="build" disabled>Build ROM</button> <span class="hint" id="buildHint">Add at least one song.</span></div>
+    </div>
+  </div>
+
+  <ol class="tracks" id="tracks"></ol>
+
+  <div class="status" id="status" aria-live="polite">
+    <div id="stepText">Working</div>
+    <div class="bar"><i id="progBar"></i></div>
+    <ol id="log"></ol>
+    <div class="result" id="result"><button class="go" id="save">Save ROM</button><span id="resultText"></span></div>
+  </div>
+
+  <p class="note">Game Boy ROMs hold up to 7 songs and also run on an original Game Boy (in grey). GBA ROMs hold up to 24 songs. Bigger ROMs sound better but take longer to flash onto a cartridge that erases and rewrites. Text is shown in capitals; letters the Game Boy font doesn't have are dropped. Inside Claude the ROM is saved in a .zip; unzip it before copying it to your cart.</p>
+</div>
+
+<script>
+{
+const GB_TEMPLATE = "__GB_TEMPLATE__";
+const GBA_TEMPLATE = "__GBA_TEMPLATE__";
+const FONT = __FONT__;
+
+/* ---------------- small helpers ---------------- */
+const $ = id => document.getElementById(id);
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const tick = () => new Promise(r => setTimeout(r, 0));
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+function percentile(arr, p) {
+  const s = Float64Array.from(arr).sort();
+  if (!s.length) return 0;
+  const pos = (s.length - 1) * p / 100, lo = Math.floor(pos), hi = Math.min(s.length - 1, lo + 1);
+  return s[lo] + (s[hi] - s[lo]) * (pos - lo);
+}
+function cleanText(s) {
+  s = (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase()
+    .replace(/[‘’´`]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-");
+  let out = "";
+  for (const ch of s) { const c = ch.charCodeAt(0); if (c >= 32 && c < 96) out += ch; }
+  return out.replace(/\s+/g, " ").trim();
+}
+function wrap(text, width) {
+  const lines = []; let cur = "";
+  for (let word of text.split(" ").filter(Boolean)) {
+    while (word.length > width) { if (cur) { lines.push(cur); cur = ""; } lines.push(word.slice(0, width)); word = word.slice(width); }
+    if (!cur) cur = word; else if (cur.length + 1 + word.length <= width) cur += " " + word; else { lines.push(cur); cur = word; }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+const fit = (s, n) => s.length <= n ? s : s.slice(0, n - 1).trimEnd() + ".";
+const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+/* ---------------- state ---------------- */
+let target = "gb";
+const tracks = [];
+let built = null, uid = 0;
+const SIZES = { gb: [[8, "8 MB (best sound)"], [4, "4 MB (faster to flash)"], [2, "2 MB (fastest)"]],
+                gba: [[32, "Up to 32 MB (best sound)"], [16, "Up to 16 MB (faster to flash)"], [8, "Up to 8 MB (fastest)"]] };
+const MAXSONGS = { gb: 7, gba: 24 };
+
+/* ---------------- ID3 tags ---------------- */
+function readID3(buf) {
+  const b = new Uint8Array(buf), out = {};
+  if (b.length < 10 || b[0] !== 0x49 || b[1] !== 0x44 || b[2] !== 0x33) return out;
+  const ver = b[3], size = (b[6] & 127) << 21 | (b[7] & 127) << 14 | (b[8] & 127) << 7 | (b[9] & 127);
+  let p = 10; const end = Math.min(b.length, 10 + size);
+  if (b[5] & 0x40 && ver >= 3) p += ver === 4 ? ((b[10] & 127) << 21 | (b[11] & 127) << 14 | (b[12] & 127) << 7 | (b[13] & 127)) : (b[10] << 24 | b[11] << 16 | b[12] << 8 | b[13]) + 4;
+  const dec = (enc, a, z) => {
+    const s = b.subarray(a, z);
+    try { return new TextDecoder(enc === 0 ? "latin1" : enc === 1 ? "utf-16" : enc === 2 ? "utf-16be" : "utf-8").decode(s).replace(/\0+$/, ""); } catch (e) { return ""; }
+  };
+  const strEnd = (enc, a, z) => { if (enc === 1 || enc === 2) { for (let i = a; i + 1 < z; i += 2) if (!b[i] && !b[i + 1]) return i; return z; } for (let i = a; i < z; i++) if (!b[i]) return i; return z; };
+  while (p + (ver === 2 ? 6 : 10) <= end) {
+    let id, fs, hd;
+    if (ver === 2) { id = String.fromCharCode(b[p], b[p + 1], b[p + 2]); fs = b[p + 3] << 16 | b[p + 4] << 8 | b[p + 5]; hd = 6; }
+    else { id = String.fromCharCode(b[p], b[p + 1], b[p + 2], b[p + 3]); fs = ver === 4 ? ((b[p + 4] & 127) << 21 | (b[p + 5] & 127) << 14 | (b[p + 6] & 127) << 7 | (b[p + 7] & 127)) : (b[p + 4] << 24 | b[p + 5] << 16 | b[p + 6] << 8 | b[p + 7]); hd = 10; }
+    if (!/^[A-Z0-9]{3,4}$/.test(id) || fs <= 0) break;
+    const a = p + hd, z = Math.min(end, a + fs), enc = b[a];
+    if (id === "TIT2" || id === "TT2") out.title = dec(enc, a + 1, z);
+    else if (id === "TPE1" || id === "TP1") out.artist = dec(enc, a + 1, z);
+    else if ((id === "APIC" || id === "PIC") && !out.pic) {
+      let q = a + 1, mime = "image/jpeg";
+      if (id === "APIC") { const m = strEnd(0, q, z); mime = dec(0, q, m) || mime; q = m + 1; } else { mime = dec(0, q, q + 3).toLowerCase() === "png" ? "image/png" : "image/jpeg"; q += 3; }
+      q += 1;
+      q = strEnd(enc, q, z) + (enc === 1 || enc === 2 ? 2 : 1);
+      if (q < z) out.pic = new Blob([b.slice(q, z)], { type: mime.includes("/") ? mime : "image/" + mime });
+    }
+    p = z;
+  }
+  return out;
+}
+
+/* ---------------- audio ---------------- */
+async function decodeFile(file) {
+  const ctx = new OfflineAudioContext(1, 1, 44100);
+  return await ctx.decodeAudioData(await file.arrayBuffer());
+}
+async function render(abuf, rate, lowpass) {
+  const len = Math.max(1, Math.ceil(abuf.duration * rate));
+  const ctx = new OfflineAudioContext(1, len, rate);
+  const src = ctx.createBufferSource(); src.buffer = abuf;
+  const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 50; hp.Q.value = Math.SQRT1_2;
+  let node = hp;
+  src.connect(hp);
+  if (lowpass) { const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = lowpass; lp.Q.value = Math.SQRT1_2; hp.connect(lp); node = lp; }
+  node.connect(ctx.destination); src.start();
+  const out = await ctx.startRendering();
+  return Float64Array.from(out.getChannelData(0));
+}
+function trim(x) {
+  let a = 0, b = x.length;
+  while (a < b && Math.abs(x[a]) <= 0.01) a++;
+  while (b > a && Math.abs(x[b - 1]) <= 0.01) b--;
+  return a < b ? [a, b] : [0, x.length];
+}
+function removeMean(x) { let m = 0; for (const v of x) m += v; m /= x.length || 1; for (let i = 0; i < x.length; i++) x[i] -= m; return x; }
+function compress(x, rate, thr = -20, ratio = 3) {
+  const blk = Math.max(1, Math.floor(rate * 0.01)), n = Math.floor(x.length / blk);
+  if (n < 2) return x;
+  const rms = new Float64Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; for (let j = i * blk; j < (i + 1) * blk; j++) s += x[j] * x[j]; rms[i] = Math.sqrt(s / blk + 1e-12); }
+  const env = new Float64Array(n); let e = rms[0];
+  for (let i = 0; i < n; i++) { const r = rms[i]; e = r > e ? r : e * 0.97 + r * 0.03; env[i] = e; }
+  const ref = percentile(env, 95), gain = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const lvl = 20 * Math.log10(env[i] / ref + 1e-9);
+    const g = (lvl > thr ? (thr - lvl) * (1 - 1 / ratio) : 0) - thr * (1 - 1 / ratio);
+    gain[i] = Math.pow(10, g / 20);
+  }
+  for (let i = 0; i < x.length; i++) {
+    const f = (i - blk / 2) / blk, k = Math.floor(f);
+    const g = k < 0 ? gain[0] : k >= n - 1 ? gain[n - 1] : gain[k] + (gain[k + 1] - gain[k]) * (f - k);
+    x[i] *= g;
+  }
+  return x;
+}
+function absArr(x) { const a = new Float64Array(x.length); for (let i = 0; i < x.length; i++) a[i] = Math.abs(x[i]); return a; }
+
+/* FFT (radix 2, in place) */
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let j = 0; j < len / 2; j++) {
+        const ar = re[i + j + len / 2] * cr - im[i + j + len / 2] * ci, ai = re[i + j + len / 2] * ci + im[i + j + len / 2] * cr;
+        re[i + j + len / 2] = re[i + j] - ar; im[i + j + len / 2] = im[i + j] - ai; re[i + j] += ar; im[i + j] += ai;
+        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+      }
+    }
+  }
+}
+/* Spectrum levels per frame: bands log-spaced; returns {lev: Float64Array[nframes*bands]} mapped 0..maxv */
+async function spectrum(x, sr, t0, nframes, frameSecs, bands, fLo, fHi, widen, maxv, expo, fallSecs) {
+  const n = 1024, win = new Float64Array(n);
+  for (let i = 0; i < n; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1));
+  const edges = []; for (let b = 0; b <= bands; b++) edges.push(Math.exp(Math.log(fLo) + (Math.log(fHi) - Math.log(fLo)) * b / bands));
+  const binsOf = [];
+  for (let b = 0; b < bands; b++) {
+    const hi = widen ? Math.max(edges[b + 1], edges[b] + 2 * sr / n) : edges[b + 1], list = [];
+    for (let k = 0; k <= n / 2; k++) { const f = k * sr / n; if (f >= edges[b] && f < hi) list.push(k); }
+    binsOf.push(list);
+  }
+  const db = new Float64Array(nframes * bands), re = new Float64Array(n), im = new Float64Array(n);
+  for (let f = 0; f < nframes; f++) {
+    const c = Math.floor((t0 + (f + 0.5) * frameSecs) * sr) - n / 2;
+    for (let i = 0; i < n; i++) { const j = c + i; re[i] = (j >= 0 && j < x.length ? x[j] : 0) * win[i]; im[i] = 0; }
+    fft(re, im);
+    for (let b = 0; b < bands; b++) {
+      let s = 0; const L = binsOf[b];
+      for (const k of L) s += re[k] * re[k] + im[k] * im[k];
+      db[f * bands + b] = 10 * Math.log10((L.length ? s / L.length : 0) + 1e-12);
+    }
+    if ((f & 1023) === 1023) await tick();
+  }
+  const lev = new Float64Array(nframes * bands), col = new Float64Array(nframes);
+  for (let b = 0; b < bands; b++) {
+    for (let f = 0; f < nframes; f++) col[f] = db[f * bands + b];
+    const lo = percentile(col, 8), hi = percentile(col, 99), span = Math.max(hi - lo, 1e-3);
+    for (let f = 0; f < nframes; f++) lev[f * bands + b] = Math.pow(clamp((col[f] - lo) / span, 0, 1), expo) * maxv;
+  }
+  if (fallSecs) {
+    const fall = maxv / (fallSecs / frameSecs);
+    for (let f = 1; f < nframes; f++) for (let b = 0; b < bands; b++) lev[f * bands + b] = Math.max(lev[f * bands + b], lev[(f - 1) * bands + b] - fall);
+  }
+  return lev;
+}
+
+/* ---------------- images ---------------- */
+function loadImage(blob) {
+  return new Promise((res, rej) => { const u = URL.createObjectURL(blob), im = new Image(); im.onload = () => { res(im); }; im.onerror = () => rej(new Error("not an image")); im.src = u; });
+}
+function squarePixels(img, size) {           // centre-crop, scale in two steps, RGBA bytes
+  const side = Math.min(img.naturalWidth, img.naturalHeight), sx = (img.naturalWidth - side) / 2, sy = (img.naturalHeight - side) / 2;
+  const a = document.createElement("canvas"); a.width = a.height = size * 4;
+  const ca = a.getContext("2d"); ca.imageSmoothingQuality = "high"; ca.drawImage(img, sx, sy, side, side, 0, 0, size * 4, size * 4);
+  const c = document.createElement("canvas"); c.width = c.height = size;
+  const cc = c.getContext("2d", { willReadFrequently: true }); cc.imageSmoothingQuality = "high"; cc.drawImage(a, 0, 0, size, size);
+  return cc.getImageData(0, 0, size, size).data;
+}
+function autocontrast(ch, cutoff) {           // one channel, 0..255 floats in place
+  const h = new Array(256).fill(0); for (const v of ch) h[clamp(Math.round(v), 0, 255)]++;
+  const cut = ch.length * cutoff / 100; let lo = 0, hi = 255, acc = 0;
+  for (; lo < 255; lo++) { acc += h[lo]; if (acc > cut) break; }
+  acc = 0; for (; hi > 0; hi--) { acc += h[hi]; if (acc > cut) break; }
+  if (hi <= lo) return;
+  const sc = 255 / (hi - lo);
+  for (let i = 0; i < ch.length; i++) ch[i] = clamp((ch[i] - lo) * sc, 0, 255);
+}
+function unsharp(ch, size, pct, thr) {
+  const bl = new Float64Array(ch.length);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    let s = 0, w = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const yy = clamp(y + dy, 0, size - 1), xx = clamp(x + dx, 0, size - 1), k = (dx ? 1 : 2) * (dy ? 1 : 2);
+      s += ch[yy * size + xx] * k; w += k;
+    }
+    bl[y * size + x] = s / w;
+  }
+  for (let i = 0; i < ch.length; i++) { const d = ch[i] - bl[i]; if (Math.abs(d) > thr) ch[i] = clamp(ch[i] + d * pct / 100, 0, 255); }
+}
+/* Game Boy: 56x56, 4 greys, damped Floyd-Steinberg (index 0 = white) */
+const SHADES = [255, 170, 85, 0];
+function gbGrey(img) {
+  const S = 56, px = squarePixels(img, S), g = new Float64Array(S * S);
+  for (let i = 0; i < S * S; i++) g[i] = px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114;
+  autocontrast(g, 1);
+  let m = 0; for (const v of g) m += v; m = Math.round(m / g.length);
+  for (let i = 0; i < g.length; i++) g[i] = clamp(m + (g[i] - m) * 1.15, 0, 255);
+  unsharp(g, S, 60, 2);
+  const out = new Uint8Array(S * S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const v = g[y * S + x]; let best = 0;
+    for (let k = 1; k < 4; k++) if (Math.abs(SHADES[k] - v) < Math.abs(SHADES[best] - v)) best = k;
+    out[y * S + x] = best;
+    const e = (v - SHADES[best]) * 0.75;
+    if (x + 1 < S) g[y * S + x + 1] += e * 7 / 16;
+    if (y + 1 < S) { if (x > 0) g[(y + 1) * S + x - 1] += e * 3 / 16; g[(y + 1) * S + x] += e * 5 / 16; if (x + 1 < S) g[(y + 1) * S + x + 1] += e / 16; }
+  }
+  return out;
+}
+function placeholderIdx(artist) {
+  const S = 56, idx = new Uint8Array(S * S).fill(3);
+  for (let y = 2; y < S - 2; y++) for (let x = 2; x < S - 2; x++) idx[y * S + x] = 2;
+  const lines = wrap(artist || "?", 9).slice(0, 4), y0 = Math.floor((S - lines.length * 9) / 2);
+  lines.forEach((line, n) => {
+    const x0 = Math.floor((S - line.length * 6) / 2);
+    [...line].forEach((ch, i) => FONT[ch].split("|").forEach((row, ry) => [...row].forEach((c, rx) => { if (c === "#") idx[(y0 + n * 9 + ry) * S + x0 + i * 6 + rx] = 0; })));
+  });
+  return idx;
+}
+function toTiles(idx) {
+  const out = [];
+  for (let ty = 0; ty < 7; ty++) for (let tx = 0; tx < 7; tx++) for (let y = 0; y < 8; y++) {
+    let lo = 0, hi = 0;
+    for (let x = 0; x < 8; x++) { const c = idx[(ty * 8 + y) * 56 + tx * 8 + x]; if (c & 1) lo |= 0x80 >> x; if (c & 2) hi |= 0x80 >> x; }
+    out.push(lo, hi);
+  }
+  return out;
+}
+/* Game Boy Color: 6 palettes of 4 colours, one palette per 8x8 tile */
+function kmeans(px, dim, k, iters = 12) {
+  const n = px.length / dim, key = i => Array.from(px.subarray(i * dim, i * dim + dim)).join(",");
+  const uniq = new Map();
+  for (let i = 0; i < n && uniq.size <= k; i++) uniq.set(key(i), i);
+  if (uniq.size <= k) {
+    const rows = [...uniq.values()], c = new Float64Array(k * dim);
+    for (let j = 0; j < k; j++) { const r = rows[Math.min(j, rows.length - 1)]; for (let d = 0; d < dim; d++) c[j * dim + d] = px[r * dim + d]; }
+    return c;
+  }
+  const sums = new Float64Array(n); for (let i = 0; i < n; i++) { let s = 0; for (let d = 0; d < dim; d++) s += px[i * dim + d]; sums[i] = s; }
+  const order = [...Array(n).keys()].sort((a, b) => sums[a] - sums[b]);
+  const c = new Float64Array(k * dim);
+  for (let j = 0; j < k; j++) { const r = order[Math.floor(j * (n - 1) / (k - 1))]; for (let d = 0; d < dim; d++) c[j * dim + d] = px[r * dim + d]; }
+  const lab = new Int32Array(n);
+  for (let it = 0; it < iters; it++) {
+    for (let i = 0; i < n; i++) {
+      let best = 0, bd = Infinity;
+      for (let j = 0; j < k; j++) { let s = 0; for (let d = 0; d < dim; d++) { const t = px[i * dim + d] - c[j * dim + d]; s += t * t; } if (s < bd) { bd = s; best = j; } }
+      lab[i] = best;
+    }
+    const acc = new Float64Array(k * dim), cnt = new Int32Array(k);
+    for (let i = 0; i < n; i++) { cnt[lab[i]]++; for (let d = 0; d < dim; d++) acc[lab[i] * dim + d] += px[i * dim + d]; }
+    for (let j = 0; j < k; j++) if (cnt[j]) for (let d = 0; d < dim; d++) c[j * dim + d] = acc[j * dim + d] / cnt[j];
+  }
+  return c;
+}
+const snap = v => Math.round(clamp(v, 0, 1) * 31) / 31;
+function colorRGB(img) {
+  const S = 56, px = squarePixels(img, S), ch = [0, 1, 2].map(k => { const a = new Float64Array(S * S); for (let i = 0; i < S * S; i++) a[i] = px[i * 4 + k]; return a; });
+  ch.forEach(a => autocontrast(a, 0.5));
+  for (let i = 0; i < S * S; i++) {
+    const l = ch[0][i] * 0.299 + ch[1][i] * 0.587 + ch[2][i] * 0.114;
+    for (const a of ch) a[i] = clamp(l + (a[i] - l) * 1.3, 0, 255);
+  }
+  ch.forEach(a => unsharp(a, S, 50, 2));
+  const rgb = new Float64Array(S * S * 3);
+  for (let i = 0; i < S * S; i++) for (let k = 0; k < 3; k++) rgb[i * 3 + k] = Math.pow(ch[k][i] / 255, 0.85);
+  return rgb;
+}
+function quantizeColor(rgb, npal = 6) {
+  const S = 56, tiles = [];
+  for (let ty = 0; ty < 7; ty++) for (let tx = 0; tx < 7; tx++) {
+    const t = new Float64Array(192);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) for (let k = 0; k < 3; k++) t[(y * 8 + x) * 3 + k] = rgb[((ty * 8 + y) * S + tx * 8 + x) * 3 + k];
+    tiles.push(t);
+  }
+  const err = (t, pal) => { let s = 0; for (let i = 0; i < 64; i++) { let b = Infinity; for (let j = 0; j < 4; j++) { let d = 0; for (let k = 0; k < 3; k++) { const q = t[i * 3 + k] - pal[j * 3 + k]; d += q * q; } if (d < b) b = d; } s += b; } return s; };
+  const own = new Float64Array(49 * 12);
+  tiles.forEach((t, i) => {
+    const c = kmeans(t, 3, 4);
+    for (let k = 0; k < 3; k++) { const col = [c[k], c[3 + k], c[6 + k], c[9 + k]].sort((a, b) => a - b); for (let j = 0; j < 4; j++) own[i * 12 + j * 3 + k] = col[j]; }
+  });
+  const groups = kmeans(own, 12, npal);
+  let assign = new Int32Array(49);
+  for (let i = 0; i < 49; i++) { let best = 0, bd = Infinity; for (let p = 0; p < npal; p++) { let s = 0; for (let d = 0; d < 12; d++) { const q = own[i * 12 + d] - groups[p * 12 + d]; s += q * q; } if (s < bd) { bd = s; best = p; } } assign[i] = best; }
+  const pals = Array.from({ length: npal }, () => new Float64Array(12));
+  for (let it = 0; it < 8; it++) {
+    for (let p = 0; p < npal; p++) {
+      let members = []; for (let i = 0; i < 49; i++) if (assign[i] === p) members.push(i);
+      if (!members.length) { let worst = 0, we = -1; for (let i = 0; i < 49; i++) { const e = err(tiles[i], pals[assign[i]]); if (e > we) { we = e; worst = i; } } members = [worst]; assign[worst] = p; }
+      const all = new Float64Array(members.length * 192); members.forEach((m, j) => all.set(tiles[m], j * 192));
+      const c = kmeans(all, 3, 4); for (let j = 0; j < 12; j++) pals[p][j] = snap(c[j]);
+    }
+    assign = Int32Array.from(tiles, t => { let best = 0, bd = Infinity; for (let p = 0; p < npal; p++) { const e = err(t, pals[p]); if (e < bd) { bd = e; best = p; } } return best; });
+  }
+  for (let p = 0; p < npal; p++) {
+    const cols = [0, 1, 2, 3].map(j => [pals[p][j * 3], pals[p][j * 3 + 1], pals[p][j * 3 + 2]]).sort((a, b) => (b[0] * 0.3 + b[1] * 0.59 + b[2] * 0.11) - (a[0] * 0.3 + a[1] * 0.59 + a[2] * 0.11));
+    cols.forEach((c, j) => { pals[p][j * 3] = c[0]; pals[p][j * 3 + 1] = c[1]; pals[p][j * 3 + 2] = c[2]; });
+  }
+  const img = Float64Array.from(rgb), idx = new Uint8Array(S * S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const pal = pals[assign[(y >> 3) * 7 + (x >> 3)]], o = (y * S + x) * 3;
+    let best = 0, bd = Infinity;
+    for (let j = 0; j < 4; j++) { let d = 0; for (let k = 0; k < 3; k++) { const q = pal[j * 3 + k] - img[o + k]; d += q * q; } if (d < bd) { bd = d; best = j; } }
+    idx[y * S + x] = best;
+    for (let k = 0; k < 3; k++) {
+      const e = (img[o + k] - pal[best * 3 + k]) * 0.6;
+      if (x + 1 < S) img[o + 3 + k] += e * 7 / 16;
+      if (y + 1 < S) { if (x > 0) img[o + (S - 1) * 3 + k] += e * 3 / 16; img[o + S * 3 + k] += e * 5 / 16; if (x + 1 < S) img[o + (S + 1) * 3 + k] += e / 16; }
+    }
+  }
+  return { idx, assign, pals };
+}
+function placeholderColor(idx) {
+  const base = [[1, 0.96, 0.82], [0.8, 0.6, 0.5], [0.55, 0.1, 0.12], [0.18, 0.04, 0.06]].flat().map(snap);
+  return { idx, assign: new Int32Array(49), pals: Array.from({ length: 6 }, () => Float64Array.from(base)) };
+}
+function palBytes(pals) {
+  const out = [];
+  for (const p of pals) for (let j = 0; j < 4; j++) { const v = Math.round(p[j * 3] * 31) | Math.round(p[j * 3 + 1] * 31) << 5 | Math.round(p[j * 3 + 2] * 31) << 10; out.push(v & 255, v >> 8); }
+  return out;
+}
+/* GBA: 112x112 full colour */
+function gbaRGB(img) {
+  const S = 112, px = squarePixels(img, S), ch = [0, 1, 2].map(k => { const a = new Float64Array(S * S); for (let i = 0; i < S * S; i++) a[i] = px[i * 4 + k]; return a; });
+  ch.forEach(a => autocontrast(a, 0.3));
+  for (let i = 0; i < S * S; i++) { const l = ch[0][i] * 0.299 + ch[1][i] * 0.587 + ch[2][i] * 0.114; for (const a of ch) a[i] = clamp(l + (a[i] - l) * 1.15, 0, 255); }
+  const rgb = new Float64Array(S * S * 3);
+  for (let i = 0; i < S * S; i++) for (let k = 0; k < 3; k++) rgb[i * 3 + k] = Math.pow(ch[k][i] / 255, 0.85);
+  return rgb;
+}
+function rgbToHsv(r, g, b) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; if (h < 0) h += 1; } return [h, mx ? d / mx : 0, mx]; }
+function hsvToRgb(h, s, v) { const i = Math.floor(h * 6), f = h * 6 - i, p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s); return [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][i % 6]; }
+function accentOf(rgb) {
+  const hs = [], w = []; let tw = 0;
+  for (let i = 0; i < rgb.length / 3; i += 7) { const h = rgbToHsv(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]); hs.push(h); const ww = h[1] * h[1] * h[2]; w.push(ww); tw += ww; }
+  if (tw < 1) return [0.35, 0.45, 0.85];
+  const hist = new Array(24).fill(0); hs.forEach((h, i) => hist[Math.floor(h[0] * 24) % 24] += w[i]);
+  const hb = hist.indexOf(Math.max(...hist)); let sh = 0, ss = 0, sw = 0;
+  hs.forEach((h, i) => { if (Math.floor(h[0] * 24) % 24 === hb) { sh += h[0] * w[i]; ss += h[1] * w[i]; sw += w[i]; } });
+  return hsvToRgb(sh / sw, clamp(ss / sw, 0.55, 1), 0.9);
+}
+function placeholderGBA(artist, acc) {
+  const S = 112, c = document.createElement("canvas"); c.width = c.height = S;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.fillStyle = `rgb(${acc.map(v => Math.round(v * 120))})`; g.fillRect(0, 0, S, S);
+  g.strokeStyle = `rgb(${acc.map(v => Math.round(v * 255))})`; g.lineWidth = 2; g.strokeRect(4, 4, S - 8, S - 8);
+  g.fillStyle = "rgb(255,250,235)";
+  const lines = wrap(artist || "?", 8).slice(0, 4), y0 = Math.floor((S - lines.length * 18) / 2);
+  lines.forEach((line, n) => { const x0 = Math.floor((S - line.length * 12) / 2); [...line].forEach((ch, i) => FONT[ch].split("|").forEach((row, ry) => [...row].forEach((cc, rx) => { if (cc === "#") g.fillRect(x0 + i * 12 + rx * 2, y0 + n * 18 + ry * 2, 2, 2); }))); });
+  const d = g.getImageData(0, 0, S, S).data, rgb = new Float64Array(S * S * 3);
+  for (let i = 0; i < S * S; i++) for (let k = 0; k < 3; k++) rgb[i * 3 + k] = d[i * 4 + k] / 255;
+  return rgb;
+}
+const rgb555 = (r, g, b) => Math.round(clamp(r, 0, 1) * 31) | Math.round(clamp(g, 0, 1) * 31) << 5 | Math.round(clamp(b, 0, 1) * 31) << 10;
+
+/* ---------------- Game Boy ROM ---------------- */
+const BANK = 0x4000, CCS = 896, VOL_ADDR = 0x2400;
+const OFF = { table: 0x10, short: 0xF0, panel: 0x184, hmap: 0x334, htiles: 0x348, covers: 0x468 };
+function nr50(code) { const s = code + 2, l = (s + 1) >> 1, r = s >> 1; return (l - 1) << 4 | (r - 1); }
+function glyphRows(ch, invert) {
+  const rows = FONT[ch].split("|").map(r => ("." + r).padEnd(8, ".")); rows.push("........");
+  return invert ? rows.map(r => [...r].map(c => c === "#" ? "." : "#").join("")) : rows;
+}
+function tileBytes(rows) { const out = []; for (const r of rows) { let lo = 0, hi = 0; [...r].forEach((c, x) => { if (c === "#") { lo |= 0x80 >> x; hi |= 0x80 >> x; } else if (c === "+") hi |= 0x80 >> x; }); out.push(lo, hi); } return out; }
+function gbChooseRate(durs, romBytes) {
+  const avail = romBytes - BANK - CCS * (durs.length + 1);
+  for (let n = 32; n <= 86; n++) {
+    const rate = 262144 / n, bps = rate / 32, k = Math.max(1, Math.round(bps / 30));
+    let need = 0; for (const d of durs) need += Math.ceil(d * bps) * 16 + Math.ceil(d * bps / k + 1) * 8;
+    if (need * 1.01 < avail) return n;
+  }
+  return 0;
+}
+async function buildGB(songs, header, romMB, step) {
+  const romBytes = romMB << 20, n = gbChooseRate(songs.map(s => s.duration), romBytes);
+  if (!n) throw new Error(`These songs are too long for ${romMB} MB. Pick a bigger size or remove a song.`);
+  const rate = 262144 / n, irate = Math.round(rate), bps = rate / 32, vizK = Math.max(1, Math.round(bps / 30)), frameSecs = vizK * 32 / rate;
+  step(`Sample rate ${irate} Hz, visualizer ${(bps / vizK).toFixed(1)} fps`);
+  let audio = [], vizs = [], entries = [];
+  for (let i = 0; i < songs.length; i++) {
+    const s = songs[i];
+    step(`Song ${i + 1}: decoding ${s.title}`, i / songs.length);
+    const buf = await decodeFile(s.file);
+    const x = await render(buf, irate, Math.floor(rate * 0.45));
+    const [a, b] = trim(x);
+    let y = removeMean(x.subarray(a, b).slice());
+    await tick();
+    y = compress(y, rate);
+    const peak = percentile(absArr(y), 99) || 1, drive = 2.2, th = Math.tanh(drive);
+    const codes = new Uint8Array(Math.ceil(y.length / 32) * 32).fill(7);
+    let err = 0;
+    for (let k = 0; k < y.length; k++) {
+      const v = (Math.tanh(drive * y[k] / peak) / th + 1) * 7, w = v - err * 0.9, q = clamp(Math.round(w), 0, 14);
+      err = q - w; codes[k] = q;
+    }
+    const nblocks = codes.length / 32, packed = new Uint8Array(codes.length / 2);
+    for (let k = 0; k < packed.length; k++) packed[k] = codes[2 * k] << 4 | codes[2 * k + 1];
+    step(`Song ${i + 1}: visualizer`, (i + 0.6) / songs.length);
+    const sx = await render(buf, 22050, 0), nframes = Math.floor(nblocks / vizK) + 2;
+    const lev = await spectrum(sx, 22050, a / irate, nframes, frameSecs, 14, 50, 9000, false, 15, 1.6, 0.6);
+    const vz = new Uint8Array(nframes * 8);
+    for (let f = 0; f < nframes; f++) for (let b2 = 0; b2 < 8; b2++) {
+      const hi = b2 * 2 < 14 ? Math.round(lev[f * 14 + b2 * 2]) : 0, lo = b2 * 2 + 1 < 14 ? Math.round(lev[f * 14 + b2 * 2 + 1]) : 0;
+      vz[f * 8 + b2] = hi << 4 | lo;
+    }
+    entries.push({ off: audio.reduce((t, c) => t + c.length, 0), nblocks, secs: Math.floor(nblocks / bps) });
+    audio.push(packed); vizs.push(vz);
+  }
+  let len = audio.reduce((t, c) => t + c.length, 0);
+  const vizOff = []; for (const v of vizs) { vizOff.push(len); len += v.length; }
+  len = Math.ceil(len / 16) * 16;
+  const colorOff = songs.map((_, i) => len + i * CCS + BANK);
+  len += songs.length * CCS;
+  if (len + BANK > romBytes) throw new Error("The data came out too large for this ROM size. Try a bigger size.");
+  step("Pixelating covers");
+  const rom = new Uint8Array(romBytes).fill(0xFF);
+  rom.set(b64(GB_TEMPLATE), 0);
+  let p = BANK; for (const a of audio) { rom.set(a, p); p += a.length; } for (const v of vizs) { rom.set(v, p); p += v.length; }
+  const blk = new Uint8Array(0x4000 - VOL_ADDR);
+  blk.set([songs.length, 256 - n, Math.round(bps) & 255, Math.round(bps) >> 8, vizK], 0);
+  const bcd = v => (Math.floor(v / 10) << 4) | v % 10;
+  for (let i = 0; i < songs.length; i++) {
+    const s = songs[i], e = entries[i], bank = 1 + Math.floor(e.off / BANK), addr = 0x4000 + e.off % BANK, rem = e.nblocks - 1, pix = Math.ceil(e.nblocks / 96);
+    const voff = vizOff[i] + BANK, start = e.off + BANK, coff = colorOff[i];
+    const sh = VOL_ADDR + OFF.short + i * 20, pa = VOL_ADDR + OFF.panel + i * 48, co = VOL_ADDR + OFF.covers + i * 784;
+    blk.set([bank & 255, bank >> 8, addr & 255, addr >> 8, rem & 255, rem >> 8 & 255, rem >> 16, pix & 255, pix >> 8, bcd(Math.floor(e.secs / 60)), bcd(e.secs % 60),
+      sh & 255, sh >> 8, pa & 255, pa >> 8, co & 255, co >> 8, voff & 255, voff >> 8 & 255, voff >> 16, start & 255, start >> 8 & 255, start >> 16,
+      e.secs & 255, e.secs >> 8, coff & 255, coff >> 8 & 255, coff >> 16, 0, 0, 0, 0], OFF.table + i * 32);
+    blk.set([...fit(s.short, 18)].map(c => c.charCodeAt(0)), OFF.short + i * 20);
+    let lines = wrap(s.title, 12).concat(wrap(s.artist, 12));
+    if (lines.length > 4) { const t = wrap(s.title, 12), ar = wrap(s.artist, 12); lines = t.slice(0, Math.max(1, 4 - Math.min(ar.length, 2))).concat(ar).slice(0, 4); }
+    while (lines.length < 4) lines.push("");
+    blk.set([...lines.map(l => l.padEnd(12)).join("")].map(c => c.charCodeAt(0)), OFF.panel + i * 48);
+    let idx, col;
+    if (s.img) { idx = gbGrey(s.img); col = quantizeColor(colorRGB(s.img)); }
+    else { idx = placeholderIdx(s.artist); col = placeholderColor(idx); }
+    blk.set(toTiles(idx), OFF.covers + i * 784);
+    const cblob = toTiles(col.idx).concat(Array.from(col.assign, a => 2 + a), palBytes(col.pals));
+    rom.set(cblob, coff);
+    await tick();
+  }
+  const head = header.padStart(header.length + Math.floor((20 - header.length) / 2)).padEnd(20).slice(0, 20);
+  const uniq = [...new Set(head)].sort();
+  if (uniq.length > 18) throw new Error("The volume name uses too many different letters (18 at most).");
+  blk.set([...head].map(c => 78 + uniq.indexOf(c)), OFF.hmap);
+  blk.set(uniq.flatMap(c => tileBytes(glyphRows(c, true))), OFF.htiles);
+  rom.set(blk, VOL_ADDR);
+  // header: title, CGB-compatible flag, MBC5, ROM size, checksums
+  const title = header.replace(/[^A-Z0-9 ]/g, "").slice(0, 15);
+  for (let i = 0; i < 15; i++) rom[0x134 + i] = i < title.length ? title.charCodeAt(i) : 0;
+  rom[0x143] = 0x80; rom[0x147] = 0x19; rom[0x148] = Math.log2(romBytes / 32768);
+  let x = 0; for (let i = 0x134; i <= 0x14C; i++) x = (x - rom[i] - 1) & 255; rom[0x14D] = x;
+  rom[0x14E] = rom[0x14F] = 0; let sum = 0; for (let i = 0; i < rom.length; i++) sum = (sum + rom[i]) & 0xFFFF;
+  rom[0x14E] = sum >> 8; rom[0x14F] = sum & 255;
+  return { rom, info: `${irate} Hz sound, ${romMB} MB` };
+}
+
+/* ---------------- GBA ROM ---------------- */
+const STEPS = [7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];
+const IDX = [-1, -1, -1, -1, 2, 4, 6, 8];
+async function adpcm(pcm) {           // pcm Int16Array -> blocks of 512 (4 + 256 bytes), greedy best code
+  const nb = Math.ceil(pcm.length / 512), out = new Uint8Array(nb * 260);
+  let pred = 0, index = 0;
+  for (let b = 0; b < nb; b++) {
+    const o = b * 260;
+    out[o] = pred & 255; out[o + 1] = (pred >> 8) & 255; out[o + 2] = index;
+    for (let i = 0; i < 512; i++) {
+      const target = b * 512 + i < pcm.length ? pcm[b * 512 + i] : 0, step = STEPS[index];
+      let best = 0, bestErr = Infinity, bestP = pred;
+      for (let c = 0; c < 16; c++) {
+        let diff = step >> 3; if (c & 1) diff += step >> 2; if (c & 2) diff += step >> 1; if (c & 4) diff += step;
+        let p = c & 8 ? pred - diff : pred + diff; p = clamp(p, -32768, 32767);
+        const e = Math.abs(p - target); if (e < bestErr) { bestErr = e; best = c; bestP = p; }
+      }
+      pred = bestP; index = clamp(index + IDX[best & 7], 0, 88);
+      out[o + 4 + (i >> 1)] |= i & 1 ? best << 4 : best;
+    }
+    if ((b & 255) === 255) await tick();
+  }
+  return out;
+}
+function gbaChooseRate(durs, maxBytes) {
+  for (let reload = 512; reload < 4096; reload += 8) {
+    const rate = 16777216 / reload;
+    let n = 0; for (const d of durs) n += Math.ceil(Math.floor(d * rate) / 512) * 260 + (Math.floor(d * rate / 1024) + 2) * 28;
+    n += durs.length * 112 * 112 * 2 + 128 * 1024 + 32 + 24 * 128;
+    if (n * 1.005 < maxBytes) return reload;
+  }
+  return 0;
+}
+async function buildGBA(songs, header, maxMB, step) {
+  const reload = gbaChooseRate(songs.map(s => s.duration), maxMB << 20);
+  if (!reload) throw new Error(`These songs are too long for ${maxMB} MB. Pick a bigger size or remove a song.`);
+  const rate = 16777216 / reload, irate = Math.round(rate);
+  step(`Sample rate ${irate} Hz`);
+  const parts = [], tab = new Uint8Array(32 + 24 * 128); let len = tab.length;
+  const push = a => { const o = len; parts.push(a); len += a.length; const pad = (4 - len % 4) % 4; if (pad) { parts.push(new Uint8Array(pad)); len += pad; } return o; };
+  const dv = new DataView(tab.buffer);
+  const putStr = (o, s, n) => { for (let i = 0; i < n - 1 && i < s.length; i++) tab[o + i] = s.charCodeAt(i); };
+  for (let i = 0; i < songs.length; i++) {
+    const s = songs[i];
+    step(`Song ${i + 1}: decoding ${s.title}`, i / songs.length);
+    const buf = await decodeFile(s.file);
+    const x = await render(buf, irate, Math.floor(rate * 0.47));
+    const [a, b] = trim(x);
+    let y = removeMean(x.subarray(a, b).slice());
+    y = compress(y, rate, -20, 2.5);
+    const peak = percentile(absArr(y), 99.3) || 1, th = Math.tanh(1.6), pcm = new Int16Array(y.length);
+    for (let k = 0; k < y.length; k++) pcm[k] = clamp(Math.round(Math.tanh(1.6 * y[k] / peak) / th * 32000), -32768, 32767);
+    step(`Song ${i + 1}: compressing audio`, (i + 0.3) / songs.length);
+    const ad = await adpcm(pcm);
+    const audioOff = push(ad);
+    step(`Song ${i + 1}: visualizer`, (i + 0.7) / songs.length);
+    const nviz = Math.floor(pcm.length / 1024) + 2, sx = await render(buf, 32000, 0);
+    const lev = await spectrum(sx, 32000, a / irate, nviz, 1024 / rate, 28, 40, 12000, true, 100, 1.5, 0);
+    const vizOff = push(Uint8Array.from(lev, v => Math.round(v)));
+    let rgb, acc;
+    if (s.img) { rgb = gbaRGB(s.img); acc = accentOf(rgb); } else { acc = [0.85, 0.2, 0.22]; rgb = placeholderGBA(s.artist, acc); }
+    const cov = new Uint8Array(112 * 112 * 2);
+    for (let k = 0; k < 112 * 112; k++) { const v = rgb555(rgb[k * 3], rgb[k * 3 + 1], rgb[k * 3 + 2]); cov[k * 2] = v & 255; cov[k * 2 + 1] = v >> 8; }
+    const coverOff = push(cov);
+    const o = 32 + i * 128;
+    [audioOff, ad.length / 260, vizOff, nviz, coverOff, pcm.length].forEach((v, j) => dv.setUint32(o + j * 4, v, true));
+    dv.setUint16(o + 24, rgb555(...acc), true);
+    putStr(o + 28, s.short, 20); putStr(o + 48, s.title, 40); putStr(o + 88, s.artist, 40);
+  }
+  tab.set([74, 66, 88, 49], 0);
+  dv.setUint32(4, songs.length, true); dv.setUint32(8, irate, true); dv.setUint32(12, reload, true);
+  putStr(16, header.replace(/^JUKEBOX /, ""), 16);
+  const tpl = b64(GBA_TEMPLATE), rom = new Uint8Array(tpl.length + len);
+  rom.set(tpl, 0); rom.set(tab, tpl.length);
+  let p = tpl.length + tab.length; for (const a of parts) { rom.set(a, p); p += a.length; }
+  const t = ("JUKEBOX " + (header.match(/\d+/) || [""])[0]).slice(0, 12);
+  for (let i = 0; i < 12; i++) rom[0xA0 + i] = i < t.length ? t.charCodeAt(i) : 0;
+  let c = 0; for (let i = 0xA0; i < 0xBD; i++) c += rom[i]; rom[0xBD] = (-(c + 0x19)) & 255;
+  return { rom, info: `${irate} Hz sound, ${(rom.length / 1048576).toFixed(1)} MB` };
+}
+
+/* ---------------- zip (stored) for saving inside Claude ---------------- */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function zipOne(name, data) {
+  let crc = 0xFFFFFFFF; for (let i = 0; i < data.length; i++) crc = CRC[(crc ^ data[i]) & 255] ^ (crc >>> 8); crc = (crc ^ 0xFFFFFFFF) >>> 0;
+  const nm = new TextEncoder().encode(name), lh = new DataView(new ArrayBuffer(30)), ch = new DataView(new ArrayBuffer(46)), end = new DataView(new ArrayBuffer(22));
+  lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, nm.length, true);
+  ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, nm.length, true);
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, 1, true); end.setUint16(10, 1, true); end.setUint32(12, 46 + nm.length, true); end.setUint32(16, 30 + nm.length + data.length, true);
+  return new Blob([lh, nm, data, ch, nm, end]);
+}
+
+/* ---------------- UI ---------------- */
+function drawIdx(canvas, idx, size, pal) {
+  canvas.width = canvas.height = size; const g = canvas.getContext("2d"), im = g.createImageData(size, size);
+  for (let i = 0; i < size * size; i++) { const c = pal(i, idx[i]); im.data.set([c[0], c[1], c[2], 255], i * 4); }
+  g.putImageData(im, 0, 0);
+}
+const GREENS = [[155, 188, 15], [139, 172, 15], [48, 98, 48], [15, 56, 15]];
+function previewCover(t, canvas) {
+  if (target === "gba") {
+    const rgb = t.img ? gbaRGB(t.img) : placeholderGBA(t.artist, [0.85, 0.2, 0.22]);
+    drawIdx(canvas, new Uint8Array(112 * 112), 112, i => [0, 1, 2].map(k => Math.round(Math.round(clamp(rgb[i * 3 + k], 0, 1) * 31) * 255 / 31)));
+  } else if (t.img) {
+    const q = quantizeColor(colorRGB(t.img));
+    drawIdx(canvas, q.idx, 56, (i, v) => { const p = q.pals[q.assign[((i / 56 | 0) >> 3) * 7 + ((i % 56) >> 3)]]; return [p[v * 3] * 255, p[v * 3 + 1] * 255, p[v * 3 + 2] * 255]; });
+  } else drawIdx(canvas, placeholderIdx(t.artist), 56, (i, v) => GREENS[v]);
+}
+function sizeOptions() {
+  const sel = $("romSize"), keep = sel.value;
+  sel.innerHTML = SIZES[target].map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+  if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+}
+function estimate() {
+  const durs = tracks.filter(t => t.duration).map(t => t.duration), mb = +$("romSize").value;
+  const total = durs.reduce((a, b) => a + b, 0), bar = $("meterBar"), txt = $("meterText");
+  if (!tracks.length) { txt.textContent = "No songs yet"; bar.firstChild.style.width = "0"; bar.classList.remove("over"); return true; }
+  let ok, label;
+  if (target === "gb") {
+    const n = gbChooseRate(durs, mb << 20); ok = !!n;
+    label = ok ? `${Math.round(262144 / n)} Hz` : "too long";
+    bar.firstChild.style.width = Math.min(100, total / (((mb << 20) - 0x4000) / (8192 / 32 * 16.3)) * 100) + "%";
+  } else {
+    const r = gbaChooseRate(durs, mb << 20); ok = !!r;
+    label = ok ? `${Math.round(16777216 / r)} Hz` : "too long";
+    bar.firstChild.style.width = Math.min(100, total / ((mb << 20) / (32768 * 0.535)) * 100) + "%";
+  }
+  bar.classList.toggle("over", !ok);
+  txt.textContent = `${tracks.length} song${tracks.length > 1 ? "s" : ""}, ${fmtTime(total)}  ·  ${label}`;
+  return ok;
+}
+function refresh() {
+  $("labVol").textContent = cleanText($("volName").value) || "JUKEBOX";
+  const covers = $("labCovers"); covers.innerHTML = "";
+  for (const t of tracks) { const c = document.createElement("canvas"); if (t.preview) { c.width = t.preview.width; c.height = t.preview.height; c.getContext("2d").drawImage(t.preview, 0, 0); } covers.appendChild(c); }
+  for (let i = tracks.length; i < MAXSONGS[target] && i < 7; i++) { const e = document.createElement("div"); e.className = "empty"; covers.appendChild(e); }
+  const ok = estimate(), max = MAXSONGS[target], loading = tracks.some(t => !t.duration && !t.error);
+  const too = tracks.length > max;
+  $("build").disabled = !tracks.length || !ok || too || loading;
+  $("buildHint").textContent = !tracks.length ? "Add at least one song." : too ? `This console's ROM holds ${max} songs; remove ${tracks.length - max}.` : loading ? "Reading songs…" : !ok ? "Too long for this size: pick a bigger ROM or remove a song." : "";
+  $("buildHint").classList.toggle("warn", too || (!ok && tracks.length > 0));
+}
+function trackCard(t) {
+  const li = document.createElement("li"); li.className = "track"; li.dataset.id = t.id;
+  li.innerHTML = `<div class="art" tabindex="0" role="button" aria-label="Change cover"><canvas></canvas><small>Change cover</small></div>
+  <div><div class="fields">
+    <label>List name<input type="text" data-k="short" maxlength="18"></label>
+    <label>Title<input type="text" data-k="title" maxlength="39"></label>
+    <label>Artist<input type="text" data-k="artist" maxlength="39"></label></div>
+    <div class="meta"></div></div>
+  <div class="tools"><button type="button" data-a="up" aria-label="Move up">Up</button><button type="button" data-a="down" aria-label="Move down">Down</button><button type="button" data-a="del">Remove</button></div>`;
+  li.querySelectorAll("input").forEach(inp => {
+    inp.value = t[inp.dataset.k];
+    inp.addEventListener("input", () => { const v = cleanText(inp.value); t[inp.dataset.k] = v; if (inp.dataset.k === "artist" && !t.img) paint(t); refresh(); });
+    inp.addEventListener("blur", () => { inp.value = t[inp.dataset.k]; });
+  });
+  const art = li.querySelector(".art");
+  const pick = () => { $("pickImage").onchange = async e => { if (e.target.files[0]) await setCover(t, e.target.files[0]); e.target.value = ""; }; $("pickImage").click(); };
+  art.addEventListener("click", pick); art.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+  li.addEventListener("dragover", e => { e.preventDefault(); });
+  li.addEventListener("drop", async e => { const f = [...e.dataTransfer.files].find(f => f.type.startsWith("image/")); if (f) { e.preventDefault(); e.stopPropagation(); await setCover(t, f); } });
+  li.querySelector(".tools").addEventListener("click", e => {
+    const a = e.target.dataset.a; if (!a) return;
+    const i = tracks.indexOf(t);
+    if (a === "del") tracks.splice(i, 1);
+    else if (a === "up" && i > 0) [tracks[i - 1], tracks[i]] = [tracks[i], tracks[i - 1]];
+    else if (a === "down" && i < tracks.length - 1) [tracks[i + 1], tracks[i]] = [tracks[i], tracks[i + 1]];
+    renderList(); refresh();
+  });
+  return li;
+}
+function meta(t) {
+  const m = document.querySelector(`.track[data-id="${t.id}"] .meta`); if (!m) return;
+  m.textContent = "";
+  const b = document.createElement("b"); b.textContent = t.error ? "" : t.duration ? fmtTime(t.duration) : "reading…";
+  m.append(b, document.createTextNode(t.error ? t.error : `  ·  ${t.file.name}${t.img ? "" : "  ·  no cover (a text card is used)"}`));
+  if (t.error) m.classList.add("warn");
+}
+function paint(t) {
+  const c = document.querySelector(`.track[data-id="${t.id}"] canvas`); if (!c) return;
+  previewCover(t, c); t.preview = c; refresh();
+}
+function renderList() {
+  const ol = $("tracks"); ol.innerHTML = "";
+  for (const t of tracks) { ol.appendChild(trackCard(t)); paint(t); meta(t); }
+}
+async function setCover(t, blob) { try { t.img = await loadImage(blob); } catch (e) { t.img = null; } paint(t); meta(t); }
+async function addFiles(files) {
+  const audio = [...files].filter(f => f.type.startsWith("audio/") || /\.(mp3|m4a|wav|ogg|flac|aac)$/i.test(f.name));
+  const images = [...files].filter(f => f.type.startsWith("image/"));
+  for (const f of audio) {
+    const base = f.name.replace(/\.[^.]+$/, ""), dash = base.split(" - ");
+    const t = { id: ++uid, file: f, title: cleanText(dash.length > 1 ? dash.slice(1).join(" - ") : base), artist: cleanText(dash.length > 1 ? dash[0] : ""), img: null, duration: 0 };
+    tracks.push(t);
+    t.short = fit(t.title, 18);
+    $("tracks").appendChild(trackCard(t)); paint(t); meta(t); refresh();
+    (async () => {
+      try {
+        const head = await f.slice(0, 4 << 20).arrayBuffer(), tag = readID3(head);
+        if (tag.title) { t.title = cleanText(tag.title); t.short = fit(t.title, 18); }
+        if (tag.artist) t.artist = cleanText(tag.artist);
+        if (tag.pic) try { t.img = await loadImage(tag.pic); } catch (e) {}
+        const li = document.querySelector(`.track[data-id="${t.id}"]`);
+        if (li) li.querySelectorAll("input").forEach(inp => inp.value = t[inp.dataset.k]);
+        paint(t);
+        const buf = await decodeFile(f); t.duration = buf.duration;
+      } catch (e) { t.error = "Couldn't read this file as audio."; }
+      meta(t); refresh();
+    })();
+  }
+  if (images.length && tracks.length) {         // images dropped with songs: match by name, else in order
+    const free = tracks.filter(t => !t.img);
+    images.forEach((im, i) => { const nm = im.name.toLowerCase().replace(/\.[^.]+$/, ""); const m = free.find(t => t.file.name.toLowerCase().startsWith(nm)) || free[i]; if (m) setCover(m, im); });
+  }
+}
+
+$("target").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  target = b.dataset.t;
+  $("target").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  sizeOptions(); renderList(); refresh();
+});
+$("romSize").addEventListener("change", refresh);
+$("volName").addEventListener("input", refresh);
+const drop = $("drop");
+drop.addEventListener("click", () => $("pickAudio").click());
+drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("pickAudio").click(); } });
+$("pickAudio").addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("hot"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove("hot")));
+drop.addEventListener("drop", e => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { if (!e.defaultPrevented) { e.preventDefault(); addFiles(e.dataTransfer.files); } });
+
+$("build").addEventListener("click", async () => {
+  const st = $("status"), log = $("log");
+  st.classList.add("on"); log.innerHTML = ""; $("result").classList.remove("on"); $("build").disabled = true; built = null;
+  const step = (msg, frac) => { $("stepText").textContent = msg; const li = document.createElement("li"); li.textContent = msg; log.appendChild(li); log.scrollTop = log.scrollHeight; if (frac != null) $("progBar").style.width = Math.round(frac * 100) + "%"; };
+  const header = cleanText($("volName").value) || "JUKEBOX";
+  const songs = tracks.filter(t => !t.error).map(t => ({ ...t, short: t.short || fit(t.title, 18), title: t.title || "UNTITLED", artist: t.artist || "" }));
+  try {
+    const t0 = performance.now();
+    const res = target === "gb" ? await buildGB(songs, header, +$("romSize").value, step) : await buildGBA(songs, header, +$("romSize").value, step);
+    const num = (header.match(/\d+/) || [""])[0];
+    const name = `Jukebox${target === "gba" ? "_GBA" : ""}_${num ? "Volume_" + num : header.replace(/[^A-Z0-9]+/g, "_")}.${target === "gb" ? "gbc" : "gba"}`;
+    built = { name, rom: res.rom };
+    $("progBar").style.width = "100%";
+    step(`Done in ${Math.round((performance.now() - t0) / 1000)} s: ${name} (${res.info})`);
+    $("resultText").textContent = `${name} · ${res.info}`;
+    $("result").classList.add("on");
+  } catch (err) { step("Stopped: " + err.message); }
+  refresh();
+});
+$("save").addEventListener("click", async () => {
+  if (!built) return;
+  let dl = null;
+  try { dl = window.claude && window.claude.use ? await window.claude.use("downloads") : null; } catch (e) { dl = null; }
+  if (dl) {
+    try { await dl.save({ filename: built.name.replace(/\.\w+$/, ".zip"), data: zipOne(built.name, built.rom) }); $("resultText").textContent = "Saved as a .zip: unzip it, then copy the ROM to your cart."; }
+    catch (e) { $("resultText").textContent = e && e.code === "declined" ? "Save cancelled." : "Couldn't save here. Open this page in a browser to download."; }
+    return;
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([built.rom])); a.download = built.name;
+  document.body.appendChild(a); a.click(); a.remove();
+});
+sizeOptions(); refresh();
+}
+</script>
+</body>
+</html>

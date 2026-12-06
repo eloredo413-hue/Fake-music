@@ -85,6 +85,26 @@ MACRO vaddr ; x, y
     ld hl, $9800 + (\2) * 32 + (\1)
 ENDM
 
+; ---- Per-volume data: a fixed block at $2400 (tools/convert.py, web/index.html)
+DEF VolNumSongs EQU $2400
+DEF VolTMA      EQU $2401
+DEF VolBPS      EQU $2402   ; blocks per second (16-bit)
+DEF VolVizK     EQU $2404   ; blocks per visualizer frame
+DEF SongTable   EQU $2410
+DEF HeaderMap   EQU $2734
+DEF HeaderTiles EQU $2748
+DEF HEADER_TILES_SIZE EQU 18 * 16
+DEF COLOR_COVER_SIZE EQU 896
+DEF NR50_CENTER EQU $33
+
+; cp NUM_SONGS, without touching registers other than flags
+MACRO cp_num
+    push hl
+    ld hl, VolNumSongs
+    cp [hl]
+    pop hl
+ENDM
+
 INCLUDE "songs.inc"
 INCLUDE "font.inc"
 INCLUDE "banks.asm"
@@ -254,7 +274,7 @@ TimerISR:
     ldh a, [hSecTick]
     inc a
     ldh [hSecTick], a
-    ld a, LOW(BLOCKS_PER_SEC) ; 0 means 256
+    ld a, [VolBPS]          ; 0 means 256
 .storeSub
     ldh [hSub], a
     ldh a, [hVizCnt]
@@ -268,7 +288,7 @@ TimerISR:
     inc a
     ldh [hVizFrameH], a
 .vizReload
-    ld a, VIZ_K
+    ld a, [VolVizK]
 .storeViz
     ldh [hVizCnt], a
     ldh a, [hPixCntL]
@@ -347,7 +367,7 @@ Start:
     call MemCopy
     ld hl, $8000 + T_HEADER * 16
     ld de, HeaderTiles
-    ld bc, HeaderTilesEnd - HeaderTiles
+    ld bc, HEADER_TILES_SIZE
     call MemCopy
     ld hl, $8000 + T_VIZ * 16
     ld de, VizTiles
@@ -477,7 +497,7 @@ CursorUp:
     ld a, [wCursor]
     and a
     jr nz, .dec
-    ld a, NUM_SONGS
+    ld a, [VolNumSongs]
 .dec
     dec a
     ld [wCursor], a
@@ -487,7 +507,7 @@ CursorDown:
     call EraseCursor
     ld a, [wCursor]
     inc a
-    cp NUM_SONGS
+    cp_num
     jr c, .ok
     xor a
 .ok
@@ -593,7 +613,10 @@ Seek:
     xor a
     ld [wMulA + 2], a
     ; P = seconds * blocks per second, at most the last block
-    ld bc, BLOCKS_PER_SEC
+    ld a, [VolBPS]
+    ld c, a
+    ld a, [VolBPS + 1]
+    ld b, a
     call Mul24x16
     ld hl, wP
     ld a, [wRemTotal]
@@ -661,9 +684,11 @@ Seek:
     ld [wPixelSave], a
     ; visualizer: frame = P / VIZ_K, counter = VIZ_K - remainder
     call CopyPToDiv
-    ld bc, VIZ_K
+    ld a, [VolVizK]
+    ld c, a
+    ld b, 0
     call Div24x16
-    ld a, VIZ_K
+    ld a, [VolVizK]
     sub l
     ld [wVizCntSave], a
     ; clock: minutes and seconds as BCD
@@ -744,7 +769,7 @@ Seek:
     ldh [hVizFrameH], a
     ld a, [wVizCntSave]
     ldh [hVizCnt], a
-    ld a, LOW(BLOCKS_PER_SEC)
+    ld a, [VolBPS]
     ldh [hSub], a
     xor a
     ldh [hSecTick], a
@@ -883,7 +908,7 @@ HaltAudio:
 
 StartTimer:
     di
-    ld a, TIMER_TMA
+    ld a, [VolTMA]
     ldh [rTMA], a
     ldh [rTIMA], a
     ldh a, [rIF]
@@ -980,9 +1005,9 @@ PlaySong:
     ld [wLastPixel], a
     ld [wLastVizL], a
     ld [wLastVizH], a
-    ld a, LOW(BLOCKS_PER_SEC) ; 0 means 256
+    ld a, [VolBPS]          ; 0 means 256
     ldh [hSub], a
-    ld a, VIZ_K
+    ld a, [VolVizK]
     ldh [hVizCnt], a
     call ClearViz
     ld a, STATE_PLAY
@@ -1043,7 +1068,7 @@ CheckEnded:
 .next
     ld a, [wPlaying]
     inc a
-    cp NUM_SONGS
+    cp_num
     jr c, .go
     xor a
 .go
@@ -1057,9 +1082,10 @@ CheckEnded:
     ld a, [wRand]
     add a, b
 .mod
-    sub NUM_SONGS
+    ld hl, VolNumSongs
+    sub [hl]
     jr nc, .mod
-    add a, NUM_SONGS
+    add a, [hl]
     ld b, a
     ld a, [wPlaying]
     cp b
@@ -1416,7 +1442,7 @@ ENDR
     call PrintStr
     pop af
     inc a
-    cp NUM_SONGS
+    cp_num
     jr c, .list
 
     vaddr 0, ROW_ART - 1
@@ -1517,7 +1543,7 @@ DrawPlayingMarks:
     add hl, de
     inc c
     ld a, c
-    cp NUM_SONGS
+    cp_num
     jr c, .loop
 
     ; Game Boy Color: the playing song's row uses the accent colours
@@ -1554,7 +1580,7 @@ DrawPlayingMarks:
     ld h, a
     inc c
     ld a, c
-    cp NUM_SONGS
+    cp_num
     jr c, .attrRow
     xor a
     ldh [rVBK], a

@@ -20,6 +20,15 @@ The Color has the same sound chip, so the audio is the same on both.
 | Start | pause / resume | pause / resume |
 | Select | play mode: LOOP ALL, REPEAT 1, SHUFFLE, ONCE | same |
 
+## Make a ROM in your browser
+Open `web/index.html` in a browser, drop in MP3s (and optionally a cover image per song), pick
+Game Boy / Color or Game Boy Advance and press **Build ROM**. Titles, artists and embedded album
+art are read from the MP3 tags. Everything runs locally in the page; nothing is uploaded.
+
+`web/app.html` is the source; `web/make_templates.sh` builds the player code (without any songs)
+and puts it into `web/index.html`. The Game Boy player reads its song list from a fixed block at
+$2400, so the page only has to fill in that block and add the audio banks.
+
 ## Building
 Needs Python 3 with numpy and Pillow, ffmpeg and [RGBDS](https://rgbds.gbdev.io/) (0.9+).
 

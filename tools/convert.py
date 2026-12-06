@@ -164,6 +164,49 @@ def nr50(code):
     return (left - 1) << 4 | (right - 1)
 
 
+# Fixed layout of the per-volume data in bank 0 (src/main.asm and the web
+# converter in web/index.html use the same addresses).
+VOL_ADDR = 0x2400
+OFF_TABLE, OFF_SHORT, OFF_PANEL, OFF_HMAP, OFF_HTILES, OFF_COVERS = 0x10, 0xF0, 0x184, 0x334, 0x348, 0x468
+VOL_SIZE = 0x4000 - VOL_ADDR
+
+
+def volume_block(header_text, songs, entries, viz_off, color_off, covers, n, bps, viz_k):
+    """Bytes for $2400-$3FFF: settings, song table, text, covers, header tiles."""
+    blk = bytearray(VOL_SIZE)
+    blk[0:5] = bytes([len(songs), 256 - n, bps & 255, bps >> 8, viz_k])
+    bcd = lambda v: (v // 10) << 4 | v % 10
+    for i, (e, song) in enumerate(zip(entries, songs)):
+        bank, addr = 1 + e["off"] // BANK_SIZE, 0x4000 + e["off"] % BANK_SIZE
+        rem = e["nblocks"] - 1
+        pix = -(-e["nblocks"] // 96)
+        voff, start, coff = viz_off[i] + BANK_SIZE, e["off"] + BANK_SIZE, color_off[i]
+        short = VOL_ADDR + OFF_SHORT + i * 20
+        panel = VOL_ADDR + OFF_PANEL + i * 48
+        cov = VOL_ADDR + OFF_COVERS + i * 784
+        ent = bytes([bank & 255, bank >> 8, addr & 255, addr >> 8, rem & 255, rem >> 8 & 255, rem >> 16,
+                     pix & 255, pix >> 8, bcd(e["secs"] // 60), bcd(e["secs"] % 60),
+                     short & 255, short >> 8, panel & 255, panel >> 8, cov & 255, cov >> 8,
+                     voff & 255, voff >> 8 & 255, voff >> 16, start & 255, start >> 8 & 255, start >> 16,
+                     e["secs"] & 255, e["secs"] >> 8, coff & 255, coff >> 8 & 255, coff >> 16, 0, 0, 0, 0])
+        blk[OFF_TABLE + i * 32:OFF_TABLE + i * 32 + 32] = ent
+        blk[OFF_SHORT + i * 20:OFF_SHORT + i * 20 + 19] = check_text(song["short"]).encode().ljust(19, b"\0")
+        lines = wrap(song["title"], PANEL_COLS) + wrap(song["artist"], PANEL_COLS)
+        lines += [""] * (PANEL_ROWS - len(lines))
+        blk[OFF_PANEL + i * 48:OFF_PANEL + i * 48 + 48] = check_text("".join(l.ljust(PANEL_COLS) for l in lines)).encode()
+        blk[OFF_COVERS + i * 784:OFF_COVERS + (i + 1) * 784] = bytes(covers[i])
+    header = check_text(header_text.center(20))
+    assert len(header) == 20
+    uniq = sorted(set(header))
+    assert len(uniq) <= COVER_BASE - HEADER_BASE, "header uses too many different letters"
+    blk[OFF_HMAP:OFF_HMAP + 20] = bytes(HEADER_BASE + uniq.index(c) for c in header)
+    tiles = []
+    for ch in uniq:
+        tiles += font.tile_bytes(font.glyph_rows(ch, invert=True))
+    blk[OFF_HTILES:OFF_HTILES + len(tiles)] = bytes(tiles)
+    return bytes(blk)
+
+
 def cover_index(song, base):
     """4-shade cover for the original Game Boy (a text card when there's no art)."""
     if song.get("cover"):
@@ -251,51 +294,14 @@ def main():
             f.write(f'SECTION "Audio{b}", ROMX[$4000], BANK[{1 + b}]\n'
                     f'    INCBIN "{os.path.join(build, "audio.bin")}", {b * BANK_SIZE}, {size}\n')
 
-    bcd = lambda v: (v // 10) << 4 | v % 10
-    out = [f"DEF NUM_SONGS EQU {len(songs)}\n",
-           f"DEF TIMER_TMA EQU {256 - n}\n",
-           f"DEF BLOCKS_PER_SEC EQU {round(bps)}\n",
-           f"DEF VIZ_K EQU {viz_k}\n",
-           f"DEF COLOR_COVER_SIZE EQU {COLOR_COVER_SIZE}\n",
-           f"DEF NR50_CENTER EQU ${nr50((LEVELS - 1) // 2):02X}\n",
-           'SECTION "SongTable", ROM0\nSongTable:\n']
-    for i, (e, song) in enumerate(zip(entries, songs)):
-        bank, addr = 1 + e["off"] // BANK_SIZE, 0x4000 + e["off"] % BANK_SIZE
-        rem = e["nblocks"] - 1
-        pix = -(-e["nblocks"] // 96)
-        voff = viz_off[i] + BANK_SIZE                 # absolute ROM offset
-        start = e["off"] + BANK_SIZE                  # absolute ROM offset of the audio
-        out.append(f"    dw {bank}, ${addr:04X}\n"
-                   f"    db ${rem & 255:02X}, ${rem >> 8 & 255:02X}, ${rem >> 16:02X}\n"
-                   f"    dw {pix}\n"
-                   f"    db ${bcd(e['secs'] // 60):02X}, ${bcd(e['secs'] % 60):02X}\n"
-                   f"    dw Short{i}, Panel{i}, Cover{i}\n"
-                   f"    db ${voff & 255:02X}, ${voff >> 8 & 255:02X}, ${voff >> 16:02X}\n"
-                   f"    db ${start & 255:02X}, ${start >> 8 & 255:02X}, ${start >> 16:02X}\n"
-                   f"    dw {e['secs']}\n"
-                   f"    db ${color_off[i] & 255:02X}, ${color_off[i] >> 8 & 255:02X}, ${color_off[i] >> 16:02X}\n"
-                   f"    ds 4, 0\n")                     # pad the entry to 32 bytes
-    for i, song in enumerate(songs):
-        lines = wrap(song["title"], PANEL_COLS) + wrap(song["artist"], PANEL_COLS)
-        lines += [""] * (PANEL_ROWS - len(lines))
-        out.append(f"Short{i}: {asm_str(song['short'])}, 0\n")
-        out.append(f"Panel{i}: {asm_str(''.join(l.ljust(PANEL_COLS) for l in lines))}\n")
-    # Cover art
-    out.append('SECTION "Covers", ROM0\n')
+    covers = []
     for i, song in enumerate(songs):
         idx = cover_index(song, base)
         cover.preview(idx).save(os.path.join(build, f"cover{i}.png"))
-        out.append(f"Cover{i}:\n" + font.db_lines(cover.to_tiles(idx)))
-    # Header: unique inverted glyph tiles + tile map
-    header = check_text(vol["header"].center(20))
-    assert len(header) == 20
-    uniq = sorted(set(header))
-    assert len(uniq) <= COVER_BASE - HEADER_BASE, "header uses too many different letters"
-    tiles = []
-    for ch in uniq:
-        tiles += font.tile_bytes(font.glyph_rows(ch, invert=True))
-    out.append('SECTION "Header text", ROM0\nHeaderTiles:\n' + font.db_lines(tiles) + "HeaderTilesEnd:\n")
-    out.append("HeaderMap:\n    db " + ",".join(str(HEADER_BASE + uniq.index(c)) for c in header) + "\n")
+        covers.append(cover.to_tiles(idx))
+    block = volume_block(vol["header"], songs, entries, viz_off, color_off, covers, n, round(bps), viz_k)
+    open(os.path.join(build, "voldata.bin"), "wb").write(block)
+    out = [f'SECTION "VolumeData", ROM0[${VOL_ADDR:04X}]\n    INCBIN "{os.path.join(build, "voldata.bin")}"\n']
     # NR50 lookup: page for the high nibble of a byte, then for the low nibble
     out.append('SECTION "NR50 LUT", ROM0, ALIGN[8]\nNr50Lut:\n')
     for shift in (4, 0):
